@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import Header from './components/Header.jsx';
+import Toasts from './components/Toast.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import Production from './pages/Production.jsx';
 import Quality from './pages/Quality.jsx';
@@ -11,6 +12,7 @@ export default function App() {
   return (
     <div className="app">
       <Header />
+      <Toasts />
       <main className="page">
         <Routes>
           <Route path="/" element={<Dashboard />} />

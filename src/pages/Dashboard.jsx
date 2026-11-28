@@ -7,6 +7,7 @@ import {
 import PageHeader, { DatePill } from '../components/PageHeader.jsx';
 import { Card, StatCard } from '../components/Card.jsx';
 import Tank from '../components/Tank.jsx';
+import AlertBanner from '../components/AlertBanner.jsx';
 import { useData } from '../context/DataContext.jsx';
 import { num } from '../utils/format.js';
 import { useIsMobile } from '../utils/useMedia.js';
@@ -32,6 +33,8 @@ export default function Dashboard() {
         subtitle="ទិដ្ឋភាពទូទៅនៃប្រតិបត្តិការប្រចាំថ្ងៃនៃរោងចក្រផលិតទឹកស្អាត">
         <DatePill prefix="ថ្ងៃទី " />
       </PageHeader>
+
+      <AlertBanner />
 
       <div className="grid g3">
         <StatCard icon={Droplet} fill label="ទឹកស្អាតផលិតបាន" value={num(totals.clean)} unit=" m³" />

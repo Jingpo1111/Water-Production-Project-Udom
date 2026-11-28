@@ -1,5 +1,5 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
-import { lossRate, todayIso } from '../utils/format.js';
+import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import { lossRate, num, todayIso } from '../utils/format.js';
 
 const DataContext = createContext(null);
 
@@ -8,6 +8,9 @@ export const SHIFTS = [
   { key: 'afternoon', label: 'រសៀល', icon: 'cloud' },
   { key: 'night', label: 'យប់', icon: 'moon' },
 ];
+
+/** 'out' = no stock left, 'low' = at/below the alert level, 'ok' otherwise. */
+export const stockState = (c) => (c.stock <= 0 ? 'out' : c.stock <= c.minStock ? 'low' : 'ok');
 
 const initialShifts = {
   morning: { raw: 1050, clean: 1000 },
@@ -25,11 +28,12 @@ const previousDays = [
   { date: '27/11', raw: 2650, clean: 2540 },
 ];
 
+// minStock = alert level (kg). At or below it the chemical shows "low"; at 0 it shows "out".
 const initialChemicals = [
-  { id: 1, name: 'ក្លរីន (Chlorine)', short: 'ក្លរីន (Chlorine)', chart: 'Chlorine', stock: 250, capacity: 400, icon: 'flask' },
-  { id: 2, name: 'សារធាតុកករ (PAC)', short: 'PAC', chart: 'PAC', stock: 500, capacity: 600, icon: 'flask' },
-  { id: 3, name: 'កំបោរ (Lime)', short: 'កំបោរ (Lime)', chart: 'Lime', stock: 180, capacity: 300, icon: 'triangle' },
-  { id: 4, name: 'Polymer', short: 'Polymer', chart: 'Polymer', stock: 45, capacity: 300, icon: 'drop' },
+  { id: 1, name: 'ក្លរីន (Chlorine)', short: 'ក្លរីន (Chlorine)', chart: 'Chlorine', stock: 250, capacity: 400, minStock: 40, icon: 'flask' },
+  { id: 2, name: 'សារធាតុកករ (PAC)', short: 'PAC', chart: 'PAC', stock: 500, capacity: 600, minStock: 60, icon: 'flask' },
+  { id: 3, name: 'កំបោរ (Lime)', short: 'កំបោរ (Lime)', chart: 'Lime', stock: 180, capacity: 300, minStock: 30, icon: 'triangle' },
+  { id: 4, name: 'Polymer', short: 'Polymer', chart: 'Polymer', stock: 45, capacity: 300, minStock: 30, icon: 'drop' },
 ];
 
 const initialMovements = [
@@ -63,6 +67,15 @@ export function DataProvider({ children }) {
   const [shifts, setShifts] = useState(initialShifts);
   const [chemicals, setChemicals] = useState(initialChemicals);
   const [movements, setMovements] = useState(initialMovements);
+  const [toasts, setToasts] = useState([]);
+  const nextId = useRef(100);
+
+  const notify = useCallback((message, tone = 'info') => {
+    const id = Date.now() + Math.random();
+    setToasts((t) => [...t, { id, message, tone }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 6000);
+  }, []);
+  const dismissToast = useCallback((id) => setToasts((t) => t.filter((x) => x.id !== id)), []);
 
   const shiftRows = useMemo(
     () =>
@@ -89,30 +102,75 @@ export function DataProvider({ children }) {
     setShifts((s) => ({ ...s, [key]: { raw: Number(raw), clean: Number(clean) } }));
   }, []);
 
+  /** One entry per chemical that is low or out, worst first. */
+  const alerts = useMemo(
+    () =>
+      chemicals
+        .map((c) => ({ chemical: c, state: stockState(c) }))
+        .filter((a) => a.state !== 'ok')
+        .sort((a, b) => (a.state === 'out' ? -1 : 1) - (b.state === 'out' ? -1 : 1)),
+    [chemicals]
+  );
+
   const addMovement = useCallback(
     ({ type, chemicalId, amount, date: d, note, purpose }) => {
       const amt = Number(amount);
       const chem = chemicals.find((c) => c.id === Number(chemicalId));
       if (!chem || !(amt > 0)) return { ok: false, error: 'invalid' };
-      if (type === 'in' && chem.stock + amt > chem.capacity) return { ok: false, error: 'overflow' };
-      if (type === 'out' && amt > chem.stock) return { ok: false, error: 'insufficient' };
+      if (type === 'in' && chem.stock + amt > chem.capacity)
+        return { ok: false, error: 'overflow', available: chem.capacity - chem.stock };
+      if (type === 'out' && chem.stock <= 0) return { ok: false, error: 'empty' };
+      if (type === 'out' && amt > chem.stock) return { ok: false, error: 'insufficient', available: chem.stock };
 
-      setChemicals((list) =>
-        list.map((c) => (c.id === chem.id ? { ...c, stock: c.stock + (type === 'in' ? amt : -amt) } : c))
-      );
+      const after = chem.stock + (type === 'in' ? amt : -amt);
+      setChemicals((list) => list.map((c) => (c.id === chem.id ? { ...c, stock: after } : c)));
       setMovements((list) => [
-        { id: Date.now(), date: d, type, chemicalId: chem.id, amount: amt, user: 'Admin', note, purpose },
+        { id: nextId.current++, date: d, type, chemicalId: chem.id, amount: amt, user: 'Admin', note, purpose },
         ...list,
       ]);
+
+      // Alert when this use pushes the chemical into low / out of stock.
+      if (type === 'out') {
+        if (after <= 0) notify(`${chem.name} អស់ស្តុកហើយ! សូមបន្ថែមស្តុកជាបន្ទាន់`, 'danger');
+        else if (after <= chem.minStock && chem.stock > chem.minStock)
+          notify(`${chem.name} ស្តុកជិតអស់ — នៅសល់ ${num(after)} kg`, 'warn');
+      } else if (chem.stock <= chem.minStock && after > chem.minStock) {
+        notify(`${chem.name} មានស្តុកគ្រប់គ្រាន់ឡើងវិញ (${num(after)} kg)`, 'ok');
+      }
       return { ok: true };
     },
-    [chemicals]
+    [chemicals, notify]
+  );
+
+  const updateChemical = useCallback((id, patch) => {
+    setChemicals((list) => list.map((c) => (c.id === id ? { ...c, ...patch } : c)));
+  }, []);
+
+  const addChemical = useCallback(
+    ({ name, capacity, stock, minStock }) => {
+      const id = nextId.current++;
+      const n = name.trim();
+      const chem = {
+        id, name: n, short: n, chart: n, capacity: Number(capacity), stock: Number(stock) || 0,
+        minStock: Number(minStock) || 0, icon: 'flask',
+      };
+      setChemicals((list) => [...list, chem]);
+      if (chem.stock > 0)
+        setMovements((m) => [
+          { id: nextId.current++, date, type: 'in', chemicalId: id, amount: chem.stock, user: 'Admin' },
+          ...m,
+        ]);
+      notify(`បានបន្ថែមសារធាតុគីមី «${n}»`, 'ok');
+      return id;
+    },
+    [date, notify]
   );
 
   const value = {
     date, setDate,
     shiftRows, totals, weekly, setShift,
-    chemicals, movements, addMovement,
+    chemicals, movements, addMovement, updateChemical, addChemical, alerts,
+    toasts, notify, dismissToast,
     energy: initialEnergy,
     distribution: initialDistribution,
   };

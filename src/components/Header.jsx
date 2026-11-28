@@ -1,8 +1,11 @@
-import { NavLink } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, NavLink } from 'react-router-dom';
 import {
   Bell, ChevronDown, CircleHelp, CircleUser, Droplet, Factory, FlaskConical,
-  LayoutGrid, Waves, Zap,
+  LayoutGrid, OctagonAlert, TriangleAlert, Waves, Zap,
 } from 'lucide-react';
+import { useData } from '../context/DataContext.jsx';
+import { num } from '../utils/format.js';
 import Logo from './Logo.jsx';
 import PlantBanner from './PlantBanner.jsx';
 
@@ -16,6 +19,8 @@ const NAV = [
 ];
 
 export default function Header() {
+  const { alerts } = useData();
+  const [open, setOpen] = useState(false);
   return (
     <header className="header no-print">
       <div className="topbar">
@@ -31,10 +36,30 @@ export default function Header() {
         </div>
 
         <div className="topbar-right">
-          <button className="icon-btn" aria-label="ជូនដំណឹង">
-            <Bell size={22} />
-            <span className="notif-dot" />
-          </button>
+          <div className="bell-wrap">
+            <button className="icon-btn" aria-label="ជូនដំណឹង" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+              <Bell size={22} />
+              {alerts.length > 0 && <span className="notif-count">{alerts.length}</span>}
+            </button>
+            {open && (
+              <>
+                <div className="bell-backdrop" onClick={() => setOpen(false)} />
+                <div className="bell-menu" role="menu">
+                  <div className="bell-title">ការជូនដំណឹង</div>
+                  {alerts.length === 0 && <div className="bell-empty">គ្មានការជូនដំណឹង — ស្តុកទាំងអស់គ្រប់គ្រាន់</div>}
+                  {alerts.map(({ chemical: c, state }) => (
+                    <Link key={c.id} to="/chemicals" className={`bell-item ${state}`} onClick={() => setOpen(false)}>
+                      {state === 'out' ? <OctagonAlert size={20} /> : <TriangleAlert size={20} />}
+                      <span>
+                        <b>{c.name}</b>
+                        <small>{state === 'out' ? 'អស់ស្តុកហើយ' : `ជិតអស់ — នៅសល់ ${num(c.stock)} kg`}</small>
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
           <button className="icon-btn hide-sm" aria-label="ជំនួយ">
             <CircleHelp size={22} />
           </button>
