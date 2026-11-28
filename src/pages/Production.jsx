@@ -1,0 +1,150 @@
+import { useState } from 'react';
+import {
+  Bar, CartesianGrid, ComposedChart, LabelList, Legend, Line, ResponsiveContainer, XAxis, YAxis,
+} from 'recharts';
+import { ChartColumn, ClipboardList, Cloud, Droplet, Factory, Moon, PieChart, Plus, Printer, Sigma, Sun, Upload, Waypoints } from 'lucide-react';
+import PageHeader, { DatePill } from '../components/PageHeader.jsx';
+import { Card, StatCard } from '../components/Card.jsx';
+import Modal from '../components/Modal.jsx';
+import { SHIFTS, useData } from '../context/DataContext.jsx';
+import { downloadCsv, formatDateShort, lossRate, num, pct } from '../utils/format.js';
+
+const ICONS = { sun: Sun, cloud: Cloud, moon: Moon };
+const ICON_COLOR = { sun: '#f5a623', cloud: '#5b9bd5', moon: '#1f6fe0' };
+
+export default function Production() {
+  const { date, shiftRows, totals, setShift } = useData();
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ shift: 'morning', raw: '', clean: '' });
+
+  const rawN = Number(form.raw);
+  const cleanN = Number(form.clean);
+  const invalid = !(rawN > 0) || !(cleanN >= 0) || cleanN > rawN;
+
+  const submit = (e) => {
+    e.preventDefault();
+    if (invalid) return;
+    setShift(form.shift, rawN, cleanN);
+    setOpen(false);
+    setForm({ shift: 'morning', raw: '', clean: '' });
+  };
+
+  const exportCsv = () =>
+    downloadCsv(`production-${date}.csv`, [
+      ['វេន', 'ទឹកដើម (m³)', 'ទឹកស្អាត (m³)', 'បាត់បង់ (%)'],
+      ...shiftRows.map((s) => [s.label, s.raw, s.clean, s.loss.toFixed(2)]),
+      ['សរុប', totals.raw, totals.clean, totals.loss.toFixed(2)],
+    ]);
+
+  const chartData = shiftRows.map((s) => ({ name: s.label, raw: s.raw, clean: s.clean, loss: Number(s.loss.toFixed(2)) }));
+
+  return (
+    <>
+      <PageHeader icon={Factory} title="ការផលិត និងប្រតិបត្តិការ" subtitle="កំណត់ត្រាផលិតកម្មតាមវេនការងារ">
+        <DatePill />
+        <button className="btn primary" onClick={() => setOpen(true)}><Plus size={18} /> បន្ថែមកំណត់ត្រា</button>
+        <button className="btn" onClick={exportCsv}><Upload size={18} /> នាំចេញ Excel</button>
+        <button className="btn" onClick={() => window.print()}><Printer size={18} /> បោះពុម្ព</button>
+      </PageHeader>
+
+      <div className="grid g3">
+        <StatCard icon={Droplet} label="ទឹកស្អាតផលិតបានសរុប" value={num(totals.clean)} unit=" m³" />
+        <StatCard icon={Waypoints} label="ទឹកដើមបូមចូលសរុប" value={num(totals.raw)} unit=" m³" />
+        <StatCard icon={PieChart} label="អត្រាបាត់បង់ទឹក" value={pct(totals.loss)} />
+      </div>
+
+      <div className="grid g-table-chart">
+        <Card title="កំណត់ត្រាផលិតកម្មតាមវេន" icon={ClipboardList}>
+          <table className="table prod-table">
+            <thead>
+              <tr><th>វេន</th><th>ទឹកដើម (m³)</th><th>ទឹកស្អាត (m³)</th><th>បាត់បង់</th></tr>
+            </thead>
+            <tbody>
+              {shiftRows.map((s) => {
+                const Icon = ICONS[s.icon];
+                return (
+                  <tr key={s.key}>
+                    <td className="shift-cell"><Icon size={24} color={ICON_COLOR[s.icon]} fill={s.icon === 'moon' ? ICON_COLOR.moon : 'none'} /> {s.label}</td>
+                    <td>{num(s.raw)}</td>
+                    <td>{num(s.clean)}</td>
+                    <td><span className="badge green">{pct(s.loss)}</span></td>
+                  </tr>
+                );
+              })}
+              <tr className="total-row">
+                <td className="shift-cell"><Sigma size={22} /> សរុប</td>
+                <td>{num(totals.raw)}</td>
+                <td>{num(totals.clean)}</td>
+                <td><span className="badge blue">{pct(totals.loss)}</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </Card>
+
+        <Card title="ការផលិតទឹកតាមវេន" icon={ChartColumn}>
+          <div className="chart-box h340">
+            <ResponsiveContainer>
+              <ComposedChart data={chartData} margin={{ top: 24, right: 6, left: 0, bottom: 0 }}>
+                <CartesianGrid vertical={false} stroke="#e3eaf3" />
+                <XAxis dataKey="name" tickLine={false} axisLine={{ stroke: '#cdd7e4' }} tick={{ fontSize: 14 }} />
+                <YAxis yAxisId="l" domain={[0, 1200]} ticks={[0, 200, 400, 600, 800, 1000, 1200]} tickLine={false} axisLine={false}
+                  tick={{ fontSize: 12 }} tickFormatter={num} width={44} />
+                <YAxis yAxisId="r" orientation="right" domain={[0, 6]} ticks={[0, 1, 2, 3, 4, 5, 6]} tickLine={false} axisLine={false}
+                  tick={{ fontSize: 12, fill: '#2e9b4a' }} tickFormatter={(v) => `${v}%`} width={40} />
+                <Legend verticalAlign="top" align="right" iconType="circle" wrapperStyle={{ fontSize: 12 }}
+                  payload={[
+                    { value: 'ទឹកដើម (m³)', type: 'square', color: '#1565d8' },
+                    { value: 'ទឹកស្អាត (m³)', type: 'square', color: '#2fc4f0' },
+                    { value: 'បាត់បង់ (%)', type: 'line', color: '#2e9b4a' },
+                  ]} />
+                <Bar yAxisId="l" dataKey="raw" fill="#1565d8" radius={[3, 3, 0, 0]} isAnimationActive={false}>
+                  <LabelList dataKey="raw" position="top" formatter={num} style={{ fontSize: 12, fontWeight: 700, fill: '#1f2d46' }} />
+                </Bar>
+                <Bar yAxisId="l" dataKey="clean" fill="#2fc4f0" radius={[3, 3, 0, 0]} isAnimationActive={false}>
+                  <LabelList dataKey="clean" position="top" formatter={num} style={{ fontSize: 12, fontWeight: 700, fill: '#1f2d46' }} />
+                </Bar>
+                <Line yAxisId="r" dataKey="loss" stroke="#2e9b4a" strokeWidth={2.5} isAnimationActive={false}
+                  dot={{ r: 5, fill: '#34c25a', stroke: '#fff', strokeWidth: 2 }}>
+                  <LabelList dataKey="loss" position="top" offset={-26} formatter={(v) => `${v.toFixed(2)}%`}
+                    style={{ fontSize: 11, fontWeight: 600, fill: '#2e7d3a' }} />
+                </Line>
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+        </Card>
+      </div>
+
+      <p className="print-only print-meta">កាលបរិច្ឆេទ: {formatDateShort(date)}</p>
+
+      {open && (
+        <Modal title="បន្ថែមកំណត់ត្រាផលិតកម្ម" onClose={() => setOpen(false)}>
+          <form className="form" onSubmit={submit}>
+            <label>វេនការងារ *
+              <select value={form.shift} onChange={(e) => setForm({ ...form, shift: e.target.value })}>
+                {SHIFTS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+              </select>
+            </label>
+            <label>ទឹកដើមបូមចូល (m³) *
+              <input type="number" min="1" step="any" placeholder="បញ្ចូលបរិមាណ" value={form.raw}
+                onChange={(e) => setForm({ ...form, raw: e.target.value })} autoFocus />
+            </label>
+            <label>ទឹកស្អាតផលិតបាន (m³) *
+              <input type="number" min="0" step="any" placeholder="បញ្ចូលបរិមាណ" value={form.clean}
+                onChange={(e) => setForm({ ...form, clean: e.target.value })} />
+            </label>
+            {form.raw !== '' && form.clean !== '' && (
+              <div className={`hint ${invalid ? 'bad' : ''}`}>
+                {invalid ? 'ទឹកស្អាតត្រូវតែមិនលើសទឹកដើម' : `អត្រាបាត់បង់: ${pct(lossRate(rawN, cleanN))}`}
+              </div>
+            )}
+            <p className="muted">កំណត់ត្រានេះនឹងជំនួសតម្លៃចាស់របស់វេនដែលបានជ្រើសរើស។</p>
+            <div className="form-actions">
+              <button type="button" className="btn" onClick={() => setOpen(false)}>បោះបង់</button>
+              <button type="submit" className="btn primary" disabled={invalid}>រក្សាទុក</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+    </>
+  );
+}
