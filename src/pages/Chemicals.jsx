@@ -38,8 +38,8 @@ function StatusBadge({ chem }) {
 }
 
 /** Stock In / Stock Out form. With `fixedId` it is locked to one chemical. */
-function StockForm({ kind, fixedId, stack = false }) {
-  const { chemicals, addMovement, date } = useData();
+function StockForm({ kind, fixedId, stack = false, onDone }) {
+  const { chemicals, addMovement, date, notify } = useData();
   const isIn = kind === 'in';
   const empty = { chemicalId: fixedId ? String(fixedId) : '', amount: '', date, purpose: '', note: '' };
   const [f, setF] = useState(empty);
@@ -57,6 +57,11 @@ function StockForm({ kind, fixedId, stack = false }) {
     });
     if (!r.ok) return setErr(errorText(r));
     setF({ ...empty, date: f.date });
+    if (onDone) {
+      notify(isIn ? 'បានបន្ថែមស្តុកជោគជ័យ' : 'បានដកប្រើប្រាស់ជោគជ័យ', 'ok');
+      onDone();
+      return;
+    }
     setOk(true);
   };
 
@@ -228,6 +233,7 @@ export default function Chemicals() {
   const [manageId, setManageId] = useState(null);
   const [historyId, setHistoryId] = useState(null);
   const [adding, setAdding] = useState(false);
+  const [stockInOpen, setStockInOpen] = useState(false);
   const byId = useMemo(() => Object.fromEntries(chemicals.map((c) => [c.id, c])), [chemicals]);
 
   const totalStock = chemicals.reduce((a, c) => a + c.stock, 0);
@@ -242,9 +248,8 @@ export default function Chemicals() {
       <PageHeader icon={FlaskConical} boxed={false} title="ស្តុកសារធាតុគីមី"
         subtitle="គ្រប់គ្រងបរិមាណស្តុក បន្ថែមស្តុក និងដកប្រើប្រាស់សារធាតុគីមី">
         <DatePill prefix="ថ្ងៃទី " />
+        <button className="btn primary" onClick={() => setStockInOpen(true)}><CirclePlus size={18} /> បន្ថែមស្តុក</button>
       </PageHeader>
-
-      <StockForm kind="in" />
 
       <AlertBanner onAction={setManageId} />
 
@@ -334,6 +339,11 @@ export default function Chemicals() {
         </Card>
       </div>
 
+      {stockInOpen && (
+        <Modal title="បន្ថែមស្តុកសារធាតុគីមី" onClose={() => setStockInOpen(false)}>
+          <StockForm kind="in" stack onDone={() => setStockInOpen(false)} />
+        </Modal>
+      )}
       {manageId && <ManageModal id={manageId} onClose={() => setManageId(null)} />}
       {adding && <AddChemicalModal onClose={() => setAdding(false)} onCreated={(id) => { setAdding(false); setManageId(id); }} />}
       {showAll && (
