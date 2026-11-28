@@ -19,11 +19,11 @@ export function DatePill({ prefix = '' }) {
   );
 }
 
-export default function PageHeader({ icon: Icon, title, subtitle, children, boxed = true }) {
+export default function PageHeader({ icon: Icon, title, subtitle, children, boxed = true, soft = false }) {
   return (
     <div className="page-header">
       <div className="page-title">
-        <div className={boxed ? 'title-icon boxed' : 'title-icon'}>
+        <div className={boxed ? (soft ? 'title-icon boxed soft' : 'title-icon boxed') : 'title-icon'}>
           <Icon size={boxed ? 30 : 34} />
         </div>
         <div>

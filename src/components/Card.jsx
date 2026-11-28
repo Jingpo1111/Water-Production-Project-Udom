@@ -1,3 +1,5 @@
+import { PipeArt } from './icons.jsx';
+
 export function Card({ title, icon: Icon, action, className = '', children }) {
   return (
     <section className={`card ${className}`}>
@@ -15,10 +17,10 @@ export function Card({ title, icon: Icon, action, className = '', children }) {
   );
 }
 
-export function StatCard({ icon: Icon, label, value, unit, tone = 'blue', children }) {
+export function StatCard({ icon: Icon, label, value, unit, tone = 'blue', art = 'wave', fill = false, children }) {
   return (
     <div className={`stat-card tone-${tone}`}>
-      <div className="stat-icon"><Icon size={32} /></div>
+      <div className="stat-icon"><Icon size={38} {...(fill ? { fill: 'currentColor' } : {})} /></div>
       <div className="stat-body">
         <span className="stat-label">{label}</span>
         <span className="stat-value">
@@ -27,9 +29,11 @@ export function StatCard({ icon: Icon, label, value, unit, tone = 'blue', childr
         </span>
         {children}
       </div>
-      <svg className="stat-wave" viewBox="0 0 200 60" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M0 40 C40 10 80 60 120 32 S180 8 200 24 V60 H0Z" />
-      </svg>
+      {art === 'pipe' ? <PipeArt /> : (
+        <svg className="stat-wave" viewBox="0 0 200 60" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 40 C40 10 80 60 120 32 S180 8 200 24 V60 H0Z" />
+        </svg>
+      )}
     </div>
   );
 }

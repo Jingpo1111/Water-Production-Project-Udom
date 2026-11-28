@@ -4,6 +4,7 @@ import {
   LayoutGrid, Waves, Zap,
 } from 'lucide-react';
 import Logo from './Logo.jsx';
+import PlantBanner from './PlantBanner.jsx';
 
 const NAV = [
   { to: '/', label: 'ផ្ទាំងគ្រប់គ្រង', icon: LayoutGrid, end: true },
@@ -18,8 +19,9 @@ export default function Header() {
   return (
     <header className="header no-print">
       <div className="topbar">
+        <PlantBanner />
         <div className="brand">
-          <Logo />
+          <Logo size={46} />
           <div className="brand-text">
             <span className="brand-name">AquaFlow</span>
             <span className="brand-sub">ប្រព័ន្ធគ្រប់គ្រងរោងចក្រផលិតទឹកស្អាត</span>

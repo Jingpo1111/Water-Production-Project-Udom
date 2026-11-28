@@ -52,8 +52,8 @@ export default function Quality() {
                 <XAxis dataKey="t" tickLine={false} axisLine={{ stroke: '#cdd7e4' }} tick={{ fontSize: 12 }} />
                 <YAxis domain={[0, 9]} tickLine={false} axisLine={false} tick={{ fontSize: 12 }} width={30} />
                 <Tooltip />
-                <Line name="pH" dataKey="ph" stroke="#1565d8" strokeWidth={2.5} dot={{ r: 4 }} />
-                <Line name="Turbidity (NTU)" dataKey="turbidity" stroke="#2fc4f0" strokeWidth={2.5} dot={{ r: 4 }} />
+                <Line name="pH" isAnimationActive={false} dataKey="ph" stroke="#1565d8" strokeWidth={2.5} dot={{ r: 4 }} />
+                <Line isAnimationActive={false} name="Turbidity (NTU)" dataKey="turbidity" stroke="#2fc4f0" strokeWidth={2.5} dot={{ r: 4 }} />
               </LineChart>
             </ResponsiveContainer>
           </div>

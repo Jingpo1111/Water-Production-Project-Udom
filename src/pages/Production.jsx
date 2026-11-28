@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  Bar, CartesianGrid, ComposedChart, LabelList, Legend, Line, ResponsiveContainer, XAxis, YAxis,
+  Bar, CartesianGrid, ComposedChart, LabelList, Line, ResponsiveContainer, XAxis, YAxis,
 } from 'recharts';
 import { ChartColumn, ClipboardList, Cloud, Droplet, Factory, Moon, PieChart, Plus, Printer, Sigma, Sun, Upload, Waypoints } from 'lucide-react';
 import PageHeader, { DatePill } from '../components/PageHeader.jsx';
@@ -8,6 +8,13 @@ import { Card, StatCard } from '../components/Card.jsx';
 import Modal from '../components/Modal.jsx';
 import { SHIFTS, useData } from '../context/DataContext.jsx';
 import { downloadCsv, formatDateShort, lossRate, num, pct } from '../utils/format.js';
+
+const LossLabel = ({ x, y, value }) => (
+  <g>
+    <rect x={x - 28} y={y + 10} width={56} height={22} rx={11} fill="#fff" stroke="#34c25a" />
+    <text x={x} y={y + 25} textAnchor="middle" fontSize="12" fontWeight="600" fill="#2e7d3a">{Number(value).toFixed(2)}%</text>
+  </g>
+);
 
 const ICONS = { sun: Sun, cloud: Cloud, moon: Moon };
 const ICON_COLOR = { sun: '#f5a623', cloud: '#5b9bd5', moon: '#1f6fe0' };
@@ -64,7 +71,7 @@ export default function Production() {
                 const Icon = ICONS[s.icon];
                 return (
                   <tr key={s.key}>
-                    <td className="shift-cell"><Icon size={24} color={ICON_COLOR[s.icon]} fill={s.icon === 'moon' ? ICON_COLOR.moon : 'none'} /> {s.label}</td>
+                    <td className="shift-cell"><div><Icon size={24} color={ICON_COLOR[s.icon]} fill={s.icon === 'moon' ? ICON_COLOR.moon : 'none'} /> {s.label}</div></td>
                     <td>{num(s.raw)}</td>
                     <td>{num(s.clean)}</td>
                     <td><span className="badge green">{pct(s.loss)}</span></td>
@@ -72,7 +79,7 @@ export default function Production() {
                 );
               })}
               <tr className="total-row">
-                <td className="shift-cell"><Sigma size={22} /> សរុប</td>
+                <td className="shift-cell"><div><Sigma size={22} /> សរុប</div></td>
                 <td>{num(totals.raw)}</td>
                 <td>{num(totals.clean)}</td>
                 <td><span className="badge blue">{pct(totals.loss)}</span></td>
@@ -82,6 +89,11 @@ export default function Production() {
         </Card>
 
         <Card title="ការផលិតទឹកតាមវេន" icon={ChartColumn}>
+          <div className="chart-legend">
+            <span><i className="sq" style={{ background: '#1565d8' }} />ទឹកដើម (m³)</span>
+            <span><i className="sq" style={{ background: '#2fc4f0' }} />ទឹកស្អាត (m³)</span>
+            <span><i className="ln" />បាត់បង់ (%)</span>
+          </div>
           <div className="chart-box h340">
             <ResponsiveContainer>
               <ComposedChart data={chartData} margin={{ top: 24, right: 6, left: 0, bottom: 0 }}>
@@ -91,12 +103,6 @@ export default function Production() {
                   tick={{ fontSize: 12 }} tickFormatter={num} width={44} />
                 <YAxis yAxisId="r" orientation="right" domain={[0, 6]} ticks={[0, 1, 2, 3, 4, 5, 6]} tickLine={false} axisLine={false}
                   tick={{ fontSize: 12, fill: '#2e9b4a' }} tickFormatter={(v) => `${v}%`} width={40} />
-                <Legend verticalAlign="top" align="right" iconType="circle" wrapperStyle={{ fontSize: 12 }}
-                  payload={[
-                    { value: 'ទឹកដើម (m³)', type: 'square', color: '#1565d8' },
-                    { value: 'ទឹកស្អាត (m³)', type: 'square', color: '#2fc4f0' },
-                    { value: 'បាត់បង់ (%)', type: 'line', color: '#2e9b4a' },
-                  ]} />
                 <Bar yAxisId="l" dataKey="raw" fill="#1565d8" radius={[3, 3, 0, 0]} isAnimationActive={false}>
                   <LabelList dataKey="raw" position="top" formatter={num} style={{ fontSize: 12, fontWeight: 700, fill: '#1f2d46' }} />
                 </Bar>
@@ -105,8 +111,7 @@ export default function Production() {
                 </Bar>
                 <Line yAxisId="r" dataKey="loss" stroke="#2e9b4a" strokeWidth={2.5} isAnimationActive={false}
                   dot={{ r: 5, fill: '#34c25a', stroke: '#fff', strokeWidth: 2 }}>
-                  <LabelList dataKey="loss" position="top" offset={-26} formatter={(v) => `${v.toFixed(2)}%`}
-                    style={{ fontSize: 11, fontWeight: 600, fill: '#2e7d3a' }} />
+                  <LabelList dataKey="loss" content={LossLabel} />
                 </Line>
               </ComposedChart>
             </ResponsiveContainer>
