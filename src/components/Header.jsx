@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
-  Bell, ChevronDown, CircleHelp, CircleUser, Droplet, Factory, FlaskConical,
+  Bell, ChevronDown, LogOut, CircleHelp, CircleUser, Droplet, Factory, FlaskConical,
   LayoutGrid, Moon, OctagonAlert, Sun, TriangleAlert, Waves, Zap,
 } from 'lucide-react';
 import { useTheme } from '../utils/useTheme.js';
+import { useAuth } from '../context/AuthContext.jsx';
 import { useData } from '../context/DataContext.jsx';
 import { num } from '../utils/format.js';
 import Logo from './Logo.jsx';
@@ -22,6 +23,9 @@ const NAV = [
 export default function Header() {
   const { alerts } = useData();
   const { theme, toggle } = useTheme();
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const [userMenu, setUserMenu] = useState(false);
   const dark = theme === 'dark';
   const [open, setOpen] = useState(false);
   return (
@@ -70,11 +74,24 @@ export default function Header() {
           <button className="icon-btn hide-sm" aria-label="ជំនួយ">
             <CircleHelp size={22} />
           </button>
-          <button className="user-btn">
-            <CircleUser size={30} />
-            <span className="hide-sm">អ្នកគ្រប់គ្រង</span>
-            <ChevronDown size={16} />
-          </button>
+          <div className="bell-wrap">
+            <button className="user-btn" onClick={() => setUserMenu((o) => !o)} aria-expanded={userMenu}>
+              <CircleUser size={30} />
+              <span className="hide-sm">{user?.name}</span>
+              <ChevronDown size={16} />
+            </button>
+            {userMenu && (
+              <>
+                <div className="bell-backdrop" onClick={() => setUserMenu(false)} />
+                <div className="bell-menu user-menu" role="menu">
+                  <div className="bell-title">{user?.name}<small>{user?.username} · {user?.role}</small></div>
+                  <button className="bell-item logout" onClick={() => { logout(); navigate('/login', { replace: true }); }}>
+                    <LogOut size={20} /> <span><b>ចាកចេញ</b></span>
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </div>
 
