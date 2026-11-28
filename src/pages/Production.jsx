@@ -2,10 +2,11 @@ import { useState } from 'react';
 import {
   Bar, CartesianGrid, ComposedChart, LabelList, Line, ResponsiveContainer, XAxis, YAxis,
 } from 'recharts';
-import { ChartColumn, ClipboardList, Cloud, Droplet, Factory, Moon, PieChart, Plus, Printer, Sigma, Sun, Upload, Waypoints } from 'lucide-react';
+import { ChartColumn, ClipboardList, CloudSun, Droplet, Factory, Moon, Plus, Printer, Sigma, Sun, Upload } from 'lucide-react';
 import PageHeader, { DatePill } from '../components/PageHeader.jsx';
 import { Card, StatCard } from '../components/Card.jsx';
 import Modal from '../components/Modal.jsx';
+import { Faucet, PieIcon } from '../components/icons.jsx';
 import { SHIFTS, useData } from '../context/DataContext.jsx';
 import { downloadCsv, formatDateShort, lossRate, num, pct } from '../utils/format.js';
 
@@ -16,7 +17,7 @@ const LossLabel = ({ x, y, value }) => (
   </g>
 );
 
-const ICONS = { sun: Sun, cloud: Cloud, moon: Moon };
+const ICONS = { sun: Sun, cloud: CloudSun, moon: Moon };
 const ICON_COLOR = { sun: '#f5a623', cloud: '#5b9bd5', moon: '#1f6fe0' };
 
 export default function Production() {
@@ -55,9 +56,9 @@ export default function Production() {
       </PageHeader>
 
       <div className="grid g3">
-        <StatCard icon={Droplet} label="ទឹកស្អាតផលិតបានសរុប" value={num(totals.clean)} unit=" m³" />
-        <StatCard icon={Waypoints} label="ទឹកដើមបូមចូលសរុប" value={num(totals.raw)} unit=" m³" />
-        <StatCard icon={PieChart} label="អត្រាបាត់បង់ទឹក" value={pct(totals.loss)} />
+        <StatCard icon={Droplet} fill label="ទឹកស្អាតផលិតបានសរុប" value={num(totals.clean)} unit=" m³" />
+        <StatCard icon={Faucet} art="pipe" label="ទឹកដើមបូមចូលសរុប" value={num(totals.raw)} unit=" m³" />
+        <StatCard icon={PieIcon} art="none" label="អត្រាបាត់បង់ទឹក" value={pct(totals.loss)} />
       </div>
 
       <div className="grid g-table-chart">
@@ -71,7 +72,7 @@ export default function Production() {
                 const Icon = ICONS[s.icon];
                 return (
                   <tr key={s.key}>
-                    <td className="shift-cell"><div><Icon size={24} color={ICON_COLOR[s.icon]} fill={s.icon === 'moon' ? ICON_COLOR.moon : 'none'} /> {s.label}</div></td>
+                    <td className="shift-cell"><div><Icon size={24} color={ICON_COLOR[s.icon]} fill={s.icon === 'moon' ? ICON_COLOR.moon : s.icon === 'sun' ? '#ffd45c' : '#cfe6fb'} /> {s.label}</div></td>
                     <td>{num(s.raw)}</td>
                     <td>{num(s.clean)}</td>
                     <td><span className="badge green">{pct(s.loss)}</span></td>
@@ -97,16 +98,22 @@ export default function Production() {
           <div className="chart-box h340">
             <ResponsiveContainer>
               <ComposedChart data={chartData} margin={{ top: 24, right: 6, left: 0, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="gRaw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#1a73e8" /><stop offset="1" stopColor="#0b4fb3" /></linearGradient>
+                  <linearGradient id="gClean" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#4fd8ff" /><stop offset="1" stopColor="#14b3ee" /></linearGradient>
+                </defs>
                 <CartesianGrid vertical={false} stroke="#e3eaf3" />
                 <XAxis dataKey="name" tickLine={false} axisLine={{ stroke: '#cdd7e4' }} tick={{ fontSize: 14 }} />
                 <YAxis yAxisId="l" domain={[0, 1200]} ticks={[0, 200, 400, 600, 800, 1000, 1200]} tickLine={false} axisLine={false}
-                  tick={{ fontSize: 12 }} tickFormatter={num} width={44} />
+                  tick={{ fontSize: 12 }} tickFormatter={num} width={64}
+                  label={{ value: 'បរិមាណទឹក (m³)', angle: -90, position: 'insideLeft', offset: 6, style: { fill: '#3a4a66', fontSize: 12, textAnchor: 'middle' } }} />
                 <YAxis yAxisId="r" orientation="right" domain={[0, 6]} ticks={[0, 1, 2, 3, 4, 5, 6]} tickLine={false} axisLine={false}
-                  tick={{ fontSize: 12, fill: '#2e9b4a' }} tickFormatter={(v) => `${v}%`} width={40} />
-                <Bar yAxisId="l" dataKey="raw" fill="#1565d8" radius={[3, 3, 0, 0]} isAnimationActive={false}>
+                  tick={{ fontSize: 12, fill: '#2e9b4a' }} tickFormatter={(v) => `${v}%`} width={62}
+                  label={{ value: 'អត្រាបាត់បង់', angle: 90, position: 'insideRight', offset: 6, style: { fill: '#2e9b4a', fontSize: 12, textAnchor: 'middle' } }} />
+                <Bar yAxisId="l" dataKey="raw" fill="url(#gRaw)" radius={[3, 3, 0, 0]} isAnimationActive={false}>
                   <LabelList dataKey="raw" position="top" formatter={num} style={{ fontSize: 12, fontWeight: 700, fill: '#1f2d46' }} />
                 </Bar>
-                <Bar yAxisId="l" dataKey="clean" fill="#2fc4f0" radius={[3, 3, 0, 0]} isAnimationActive={false}>
+                <Bar yAxisId="l" dataKey="clean" fill="url(#gClean)" radius={[3, 3, 0, 0]} isAnimationActive={false}>
                   <LabelList dataKey="clean" position="top" formatter={num} style={{ fontSize: 12, fontWeight: 700, fill: '#1f2d46' }} />
                 </Bar>
                 <Line yAxisId="r" dataKey="loss" stroke="#2e9b4a" strokeWidth={2.5} isAnimationActive={false}

@@ -47,20 +47,20 @@ function StockForm({ kind }) {
     <form className={`stock-form ${isIn ? 'in' : 'out'}`} onSubmit={submit}>
       <h3>{isIn ? <CirclePlus size={24} /> : <CircleMinus size={24} />} {isIn ? 'បន្ថែមស្តុក (Stock In)' : 'ដកប្រើប្រាស់ (Stock Out)'}</h3>
       <div className={`stock-fields ${isIn ? '' : 'five'}`}>
-        <label>សារធាតុគីមី *
+        <label><span>សារធាតុគីមី <i className="req">*</i></span>
           <select value={f.chemicalId} onChange={set('chemicalId')}>
             <option value="">ជ្រើសរើសសារធាតុគីមី</option>
             {chemicals.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </label>
-        <label>បរិមាណ (kg) *
+        <label><span>បរិមាណ (kg) <i className="req">*</i></span>
           <input type="number" min="0" step="any" placeholder="បញ្ចូលបរិមាណ" value={f.amount} onChange={set('amount')} />
         </label>
-        <label>កាលបរិច្ឆេទ *
+        <label><span>កាលបរិច្ឆេទ <i className="req">*</i></span>
           <input type="date" value={f.date} onChange={set('date')} />
         </label>
         {!isIn && (
-          <label>គោលបំណង *
+          <label><span>គោលបំណង <i className="req">*</i></span>
             <select value={f.purpose} onChange={set('purpose')}>
               <option value="">ជ្រើសរើសគោលបំណង</option>
               <option>ដំណើរការផលិតទឹក</option>
@@ -120,12 +120,12 @@ export default function Chemicals() {
       </PageHeader>
 
       <div className="grid g4">
-        <div className="mini-stat"><Layers size={34} /><div><span>ប្រភេទសារធាតុគីមី</span><b>{chemicals.length} ប្រភេទ</b></div></div>
-        <div className="mini-stat"><Box size={34} /><div><span>ស្តុកសរុប</span><b>{num(totalStock)} kg</b></div></div>
-        <div className={`mini-stat ${lowCount ? 'warn' : 'green'}`}><TriangleAlert size={34} /><div><span>ស្តុកជិតអស់</span><b>{lowCount} ប្រភេទ</b></div></div>
+        <div className="mini-stat"><Layers size={34} /><div><span>ប្រភេទសារធាតុគីមី</span><b>{chemicals.length} <small>ប្រភេទ</small></b></div></div>
+        <div className="mini-stat"><Box size={34} /><div><span>ស្តុកសរុប</span><b>{num(totalStock)} <small>kg</small></b></div></div>
+        <div className={`mini-stat ${lowCount ? 'warn' : 'green'}`}><TriangleAlert size={34} /><div><span>ស្តុកជិតអស់</span><b>{lowCount} <small>ប្រភេទ</small></b></div></div>
         <div className="mini-stat"><ArrowLeftRight size={34} />
           <div><span>ចលនាស្តុកថ្ងៃនេះ</span>
-            <b className="flow"><em className="pos">+ {num(todayIn)} kg</em> <small>(ចូល)</small> <em className="neg">− {num(todayOut)} kg</em> <small>(ចេញ)</small></b>
+            <b className="flow"><em className="pos">+ {num(todayIn)} kg <small>(ចូល)</small></em> <em className="neg">− {num(todayOut)} kg <small>(ចេញ)</small></em></b>
           </div>
         </div>
       </div>

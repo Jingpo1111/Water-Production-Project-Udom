@@ -33,10 +33,6 @@ export default function PlantBanner() {
         <g fill="#aebdce">
           {[60, 170, 280, 390, 500].map((x) => <rect key={x} x={x} y="51" width="8" height="22" />)}
         </g>
-        {/* trees */}
-        <g fill="#3f7d4a">
-          <circle cx="470" cy="46" r="14" /><circle cx="494" cy="40" r="16" /><circle cx="515" cy="46" r="14" />
-        </g>
         {/* water */}
         <rect y="62" width="520" height="18" fill="url(#pb-water)" />
         <g stroke="#9cc4e8" strokeOpacity=".5">

@@ -32,7 +32,7 @@ export default function Dashboard() {
       </PageHeader>
 
       <div className="grid g3">
-        <StatCard icon={Droplet} label="ទឹកស្អាតផលិតបាន" value={num(totals.clean)} unit=" m³" />
+        <StatCard icon={Droplet} fill label="ទឹកស្អាតផលិតបាន" value={num(totals.clean)} unit=" m³" />
         <StatCard icon={Waves} label="ទឹកដើមបូមចូល" value={num(totals.raw)} unit=" m³" />
         <StatCard icon={Layers} tone="green" label="អត្រាបាត់បង់" value={`${Math.round(totals.loss)}%`} />
       </div>
@@ -47,7 +47,8 @@ export default function Dashboard() {
                 <XAxis dataKey="date" tickLine={false} axisLine={{ stroke: '#cdd7e4' }} tick={{ fontSize: 12 }} />
                 <YAxis domain={[0, 3000]} ticks={[0, 500, 1000, 1500, 2000, 2500, 3000]} tickLine={false} axisLine={false}
                   tick={{ fontSize: 12 }} tickFormatter={num} width={46} />
-                <Legend verticalAlign="bottom" iconType="square" wrapperStyle={{ fontSize: 13, paddingTop: 8 }} />
+                <Legend verticalAlign="bottom" iconType="square" wrapperStyle={{ fontSize: 13, paddingTop: 8 }}
+                  formatter={(v) => <span style={{ color: '#2b3b58' }}>{v}</span>} />
                 <Bar name="ទឹកដើមបូមចូល (m³)" dataKey="raw" fill="#4fd3f5" radius={[3, 3, 0, 0]} isAnimationActive={false}>
                   <LabelList dataKey="raw" position="top" formatter={num} style={{ fontSize: 10.5, fontWeight: 600, fill: '#1f2d46' }} />
                 </Bar>

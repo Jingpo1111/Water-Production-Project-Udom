@@ -1,7 +1,7 @@
 /** Decorative pylon + plant + trees illustration for the energy page. */
 export default function PowerPlant() {
   return (
-    <svg className="power-illu" preserveAspectRatio="xMidYMax slice" viewBox="0 0 520 230" role="img" aria-label="ภាពរោងចក្រ និងបង្គោលភ្លើង">
+    <svg className="power-illu" viewBox="0 0 520 230" role="img" aria-label="ภាពរោងចក្រ និងបង្គោលភ្លើង">
       <defs>
         <linearGradient id="pp-sky" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#e9f4fd" />

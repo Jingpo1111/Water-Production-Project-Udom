@@ -19,7 +19,7 @@ export default function Distribution() {
 
       <Card className="tank-card">
         <div className="tank-card-grid">
-          <div className="tank-art"><Tank percent={percent} large /></div>
+          <div className="tank-art"><Tank percent={percent} large scenery /></div>
           <div className="tank-info">
             <h2><Container size={28} className="card-head-icon" /> អាងស្តុកទឹកស្អាត</h2>
             <div className="chip-lg wide">{num(level)} / {num(capacity)} m³</div>

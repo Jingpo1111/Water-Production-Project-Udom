@@ -18,7 +18,7 @@ export default function Energy() {
 
   return (
     <>
-      <PageHeader icon={Zap} title="ថាមពលអគ្គិសនីប្រចាំខែ" subtitle="តាមដានបរិមាណថាមពលអគ្គិសនីដែលបានប្រើប្រាស់">
+      <PageHeader icon={Zap} soft title="ថាមពលអគ្គិសនីប្រចាំខែ" subtitle="តាមដានបរិមាណថាមពលអគ្គិសនីដែលបានប្រើប្រាស់">
         <div className="pill-field select-wrap">
           <CalendarDays size={18} />
           <select value={sel} onChange={(e) => setSel(Number(e.target.value))} aria-label="ជ្រើសរើសខែ">

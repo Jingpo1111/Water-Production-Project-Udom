@@ -1,7 +1,7 @@
 import { useId } from 'react';
 
 /** Cylindrical storage tank with an animated water level (percent 0-100). */
-export default function Tank({ percent, large = false }) {
+export default function Tank({ percent, large = false, scenery = false }) {
   const id = useId();
   const p = Math.max(0, Math.min(100, percent));
   const top = 40 + (1 - p / 100) * 130; // water surface y
@@ -22,6 +22,19 @@ export default function Tank({ percent, large = false }) {
           <path d="M70 40 H250 V178 C250 190 70 190 70 178Z" />
         </clipPath>
       </defs>
+
+      {scenery && (
+        <g>
+          {[[22, 112, 26], [58, 96, 30], [292, 118, 24], [262, 100, 28]].map(([x, y, r], i) => (
+            <g key={i}>
+              <circle cx={x} cy={y} r={r} fill="#4aa85a" />
+              <circle cx={x - r / 2} cy={y + r / 2} r={r * 0.65} fill="#5dbb6c" />
+              <circle cx={x + r / 2} cy={y + r / 2.4} r={r * 0.7} fill="#3f9a4f" />
+            </g>
+          ))}
+          <ellipse cx="160" cy="210" rx="150" ry="8" fill="#6bbf6f" opacity=".55" />
+        </g>
+      )}
 
       {/* base */}
       <ellipse cx="160" cy="208" rx="125" ry="14" fill="#cfd6e1" />
