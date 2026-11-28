@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import {
   Bell, ChevronDown, CircleHelp, CircleUser, Droplet, Factory, FlaskConical,
-  LayoutGrid, OctagonAlert, TriangleAlert, Waves, Zap,
+  LayoutGrid, Moon, OctagonAlert, Sun, TriangleAlert, Waves, Zap,
 } from 'lucide-react';
+import { useTheme } from '../utils/useTheme.js';
 import { useData } from '../context/DataContext.jsx';
 import { num } from '../utils/format.js';
 import Logo from './Logo.jsx';
@@ -20,6 +21,8 @@ const NAV = [
 
 export default function Header() {
   const { alerts } = useData();
+  const { theme, toggle } = useTheme();
+  const dark = theme === 'dark';
   const [open, setOpen] = useState(false);
   return (
     <header className="header no-print">
@@ -36,6 +39,10 @@ export default function Header() {
         </div>
 
         <div className="topbar-right">
+          <button className="icon-btn theme-btn" onClick={toggle} aria-pressed={dark}
+            aria-label={dark ? 'ប្តូរទៅទម្រង់ភ្លឺ' : 'ប្តូរទៅទម្រង់ងងឹត'} title={dark ? 'ទម្រង់ភ្លឺ (Light)' : 'ទម្រង់ងងឹត (Dark)'}>
+            {dark ? <Sun size={22} /> : <Moon size={22} />}
+          </button>
           <div className="bell-wrap">
             <button className="icon-btn" aria-label="ជូនដំណឹង" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
               <Bell size={22} />
