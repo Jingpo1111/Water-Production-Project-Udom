@@ -244,6 +244,8 @@ export default function Chemicals() {
         <DatePill prefix="ថ្ងៃទី " />
       </PageHeader>
 
+      <StockForm kind="in" />
+
       <AlertBanner onAction={setManageId} />
 
       <div className="grid g4">
@@ -325,10 +327,7 @@ export default function Chemicals() {
       </div>
 
       <div className="grid g-stock">
-        <div className="col">
-          <StockForm kind="in" />
-          <StockForm kind="out" />
-        </div>
+        <StockForm kind="out" />
         <Card title="ប្រវត្តិចូល-ចេញស្តុកថ្មីៗ" icon={FileText}
           action={<button className="link" onClick={() => setShowAll(true)}>មើលទាំងអស់ <ArrowRight size={16} /></button>}>
           <div className="table-scroll"><MovementTable rows={recent} byId={byId} /></div>
