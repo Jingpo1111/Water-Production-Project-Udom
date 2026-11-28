@@ -9,6 +9,7 @@ import { Card, StatCard } from '../components/Card.jsx';
 import Tank from '../components/Tank.jsx';
 import { useData } from '../context/DataContext.jsx';
 import { num } from '../utils/format.js';
+import { useIsMobile } from '../utils/useMedia.js';
 
 const QUALITY = [
   { key: 'ph', label: 'pH', value: '7.2', unit: '', icon: FlaskConical },
@@ -20,6 +21,7 @@ const QUALITY = [
 ];
 
 export default function Dashboard() {
+  const mobile = useIsMobile();
   const { totals, weekly, distribution } = useData();
   const { level, capacity } = distribution.tank;
   const percent = Math.round((level / capacity) * 100);
@@ -46,14 +48,14 @@ export default function Dashboard() {
                 <CartesianGrid vertical={false} stroke="#e3eaf3" />
                 <XAxis dataKey="date" tickLine={false} axisLine={{ stroke: '#cdd7e4' }} tick={{ fontSize: 12 }} />
                 <YAxis domain={[0, 3000]} ticks={[0, 500, 1000, 1500, 2000, 2500, 3000]} tickLine={false} axisLine={false}
-                  tick={{ fontSize: 12 }} tickFormatter={num} width={46} />
+                  tick={{ fontSize: 12 }} tickFormatter={num} width={mobile ? 46 : 46} />
                 <Legend verticalAlign="bottom" iconType="square" wrapperStyle={{ fontSize: 13, paddingTop: 8 }}
                   formatter={(v) => <span style={{ color: '#2b3b58' }}>{v}</span>} />
                 <Bar name="ទឹកដើមបូមចូល (m³)" dataKey="raw" fill="#4fd3f5" radius={[3, 3, 0, 0]} isAnimationActive={false}>
-                  <LabelList dataKey="raw" position="top" formatter={num} style={{ fontSize: 10.5, fontWeight: 600, fill: '#1f2d46' }} />
+                  {!mobile && <LabelList dataKey="raw" position="top" formatter={num} style={{ fontSize: 10.5, fontWeight: 600, fill: '#1f2d46' }} />}
                 </Bar>
                 <Bar name="ទឹកស្អាតផលិតបាន (m³)" dataKey="clean" fill="#1565d8" radius={[3, 3, 0, 0]} isAnimationActive={false}>
-                  <LabelList dataKey="clean" position="top" formatter={num} style={{ fontSize: 10.5, fontWeight: 600, fill: '#1f2d46' }} />
+                  {!mobile && <LabelList dataKey="clean" position="top" formatter={num} style={{ fontSize: 10.5, fontWeight: 600, fill: '#1f2d46' }} />}
                 </Bar>
               </BarChart>
             </ResponsiveContainer>

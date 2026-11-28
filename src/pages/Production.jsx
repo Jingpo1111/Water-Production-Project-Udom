@@ -8,6 +8,7 @@ import { Card, StatCard } from '../components/Card.jsx';
 import Modal from '../components/Modal.jsx';
 import { Faucet, PieIcon } from '../components/icons.jsx';
 import { SHIFTS, useData } from '../context/DataContext.jsx';
+import { useIsMobile } from '../utils/useMedia.js';
 import { downloadCsv, formatDateShort, lossRate, num, pct } from '../utils/format.js';
 
 const LossLabel = ({ x, y, value }) => (
@@ -21,6 +22,7 @@ const ICONS = { sun: Sun, cloud: CloudSun, moon: Moon };
 const ICON_COLOR = { sun: '#f5a623', cloud: '#5b9bd5', moon: '#1f6fe0' };
 
 export default function Production() {
+  const mobile = useIsMobile();
   const { date, shiftRows, totals, setShift } = useData();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ shift: 'morning', raw: '', clean: '' });
@@ -63,7 +65,7 @@ export default function Production() {
 
       <div className="grid g-table-chart">
         <Card title="កំណត់ត្រាផលិតកម្មតាមវេន" icon={ClipboardList}>
-          <table className="table prod-table">
+          <div className="table-scroll"><table className="table prod-table">
             <thead>
               <tr><th>វេន</th><th>ទឹកដើម (m³)</th><th>ទឹកស្អាត (m³)</th><th>បាត់បង់</th></tr>
             </thead>
@@ -86,7 +88,7 @@ export default function Production() {
                 <td><span className="badge blue">{pct(totals.loss)}</span></td>
               </tr>
             </tbody>
-          </table>
+          </table></div>
         </Card>
 
         <Card title="ការផលិតទឹកតាមវេន" icon={ChartColumn}>
@@ -97,7 +99,7 @@ export default function Production() {
           </div>
           <div className="chart-box h340">
             <ResponsiveContainer>
-              <ComposedChart data={chartData} margin={{ top: 24, right: 6, left: 0, bottom: 0 }}>
+              <ComposedChart data={chartData} margin={{ top: 24, right: mobile ? 0 : 6, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="gRaw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#1a73e8" /><stop offset="1" stopColor="#0b4fb3" /></linearGradient>
                   <linearGradient id="gClean" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#4fd8ff" /><stop offset="1" stopColor="#14b3ee" /></linearGradient>
@@ -105,11 +107,11 @@ export default function Production() {
                 <CartesianGrid vertical={false} stroke="#e3eaf3" />
                 <XAxis dataKey="name" tickLine={false} axisLine={{ stroke: '#cdd7e4' }} tick={{ fontSize: 14 }} />
                 <YAxis yAxisId="l" domain={[0, 1200]} ticks={[0, 200, 400, 600, 800, 1000, 1200]} tickLine={false} axisLine={false}
-                  tick={{ fontSize: 12 }} tickFormatter={num} width={64}
-                  label={{ value: 'បរិមាណទឹក (m³)', angle: -90, position: 'insideLeft', offset: 6, style: { fill: '#3a4a66', fontSize: 12, textAnchor: 'middle' } }} />
+                  tick={{ fontSize: 12 }} tickFormatter={num} width={mobile ? 40 : 64}
+                  label={mobile ? undefined : { value: 'បរិមាណទឹក (m³)', angle: -90, position: 'insideLeft', offset: 6, style: { fill: '#3a4a66', fontSize: 12, textAnchor: 'middle' } }} />
                 <YAxis yAxisId="r" orientation="right" domain={[0, 6]} ticks={[0, 1, 2, 3, 4, 5, 6]} tickLine={false} axisLine={false}
-                  tick={{ fontSize: 12, fill: '#2e9b4a' }} tickFormatter={(v) => `${v}%`} width={62}
-                  label={{ value: 'អត្រាបាត់បង់', angle: 90, position: 'insideRight', offset: 6, style: { fill: '#2e9b4a', fontSize: 12, textAnchor: 'middle' } }} />
+                  tick={{ fontSize: 12, fill: '#2e9b4a' }} tickFormatter={(v) => `${v}%`} width={mobile ? 36 : 62}
+                  label={mobile ? undefined : { value: 'អត្រាបាត់បង់', angle: 90, position: 'insideRight', offset: 6, style: { fill: '#2e9b4a', fontSize: 12, textAnchor: 'middle' } }} />
                 <Bar yAxisId="l" dataKey="raw" fill="url(#gRaw)" radius={[3, 3, 0, 0]} isAnimationActive={false}>
                   <LabelList dataKey="raw" position="top" formatter={num} style={{ fontSize: 12, fontWeight: 700, fill: '#1f2d46' }} />
                 </Bar>

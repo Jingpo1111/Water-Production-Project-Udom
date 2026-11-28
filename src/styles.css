@@ -368,3 +368,168 @@ input:focus, select:focus { border-color: var(--blue-500); box-shadow: 0 0 0 3px
 /* Energy page: keep both columns closer in height (as in the mockup) */
 .g-energy .h300 { height: 210px; }
 .g-energy .table.plain td, .g-energy .table.plain th { padding-top: 8px; padding-bottom: 8px; }
+
+/* =====================================================================
+   MOBILE  (<= 760px): bottom tab bar, compact cards, scrollable tables
+   ===================================================================== */
+@media (max-width: 760px) {
+  body { padding-bottom: calc(72px + env(safe-area-inset-bottom)); font-size: 14.5px; }
+  html { -webkit-text-size-adjust: 100%; }
+
+  /* header: slim top bar + fixed bottom tab bar */
+  .topbar { min-height: 54px; padding: 0 12px; }
+  .brand { gap: 8px; }
+  .brand-name { font-size: 20px; }
+  .brand-sub { font-size: 11px; max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .plant-banner { display: none; }
+  .topbar-right { gap: 2px; }
+  .nav {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; overflow: visible; justify-content: space-between;
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 -4px 16px rgba(7, 26, 58, 0.3);
+  }
+  .nav-item {
+    flex: 1 1 0; min-width: 0; flex-direction: column; gap: 3px; margin: 0 2px; padding: 6px 2px;
+    font-size: 10.5px; line-height: 1.2; text-align: center; border-radius: 10px;
+  }
+  .nav-item svg { width: 22px; height: 22px; }
+  .nav-item::before { display: none !important; }
+
+  /* page */
+  .page { padding: 12px; gap: 12px; }
+  .page-title { gap: 10px; }
+  .page-title h1 { font-size: 22px; }
+  .page-title p { font-size: 13px; }
+  .title-icon.boxed { width: 46px; height: 46px; border-radius: 12px; }
+  .title-icon svg { width: 26px; height: 26px; }
+  .page-header { align-items: flex-start; }
+  .page-actions { width: 100%; gap: 8px; }
+  .page-actions > .pill-field, .page-actions > .status-pill { flex: 1 1 100%; justify-content: center; }
+  .page-actions > .btn { flex: 1 1 auto; justify-content: center; padding: 10px 12px; }
+  .page-actions > .btn.primary { flex: 1 1 100%; }
+  .card { padding: 14px; border-radius: 14px; }
+  .card-head h2, .card h2 { font-size: 17px; gap: 8px; }
+
+  /* stat cards */
+  .stat-card { padding: 12px 14px; min-height: 84px; gap: 12px; }
+  .stat-icon { width: 54px; height: 54px; border-radius: 13px; }
+  .stat-icon svg { width: 28px; height: 28px; }
+  .stat-label { font-size: 14px; }
+  .stat-value { font-size: 30px; }
+  .pipe-art { height: 60%; }
+
+  /* mini stats (chemicals) & quality tiles: two columns */
+  .g4, .g6 { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .g4 > :last-child { grid-column: 1 / -1; }
+  .mini-stat { padding: 10px 12px; gap: 10px; min-height: 68px; }
+  .mini-stat > svg { width: 30px; height: 30px; }
+  .mini-stat span { font-size: 12.5px; }
+  .mini-stat b { font-size: 22px; }
+  .mini-stat b small { font-size: 14px; }
+  .mini-stat .flow { font-size: 16px; flex-direction: row; gap: 2px 14px; }
+  .q-val { font-size: 24px; }
+  .q-top { font-size: 13px; }
+  .ok { font-size: 12px; }
+  .quality-tile.big .q-val { font-size: 30px; }
+
+  /* charts, tank */
+  .h300 { height: 240px; }
+  .h340 { height: 250px; }
+  .chart-legend { justify-content: flex-start; font-size: 12px; gap: 4px 12px; }
+  .tank-panel { flex-direction: column; }
+  .tank { max-width: 250px; margin: 0 auto; }
+  .tank-lg { max-width: 300px; }
+  .tank-side { width: 100%; }
+  .chip-lg { font-size: 18px; }
+  .chip-lg.wide { align-self: center; }
+
+  /* distribution */
+  .tank-info { align-items: stretch; gap: 10px; }
+  .tank-info h2 { font-size: 19px; justify-content: center; }
+  .mini { grid-template-columns: 1fr; gap: 8px; }
+  .mini-card { padding: 10px 12px; }
+  .mini-card b { font-size: 22px; }
+  .zone-name { font-size: 18px; }
+  .zone-val { font-size: 18px; text-align: right; }
+  .zones li { padding: 12px 0; gap: 8px 12px; }
+
+  /* energy */
+  .energy-value { gap: 14px; }
+  .stat-icon.big { width: 64px; height: 64px; border-radius: 16px; }
+  .energy-num { font-size: 38px; }
+  .energy-num small { font-size: 22px; }
+  .illu-card { min-height: 0; }
+  .g-energy .h300 { height: 220px; }
+
+  /* tables: horizontal scroll instead of clipping */
+  .table-scroll { margin: 0 -4px; padding: 0 4px; -webkit-overflow-scrolling: touch; }
+  .prod-table { min-width: 400px; }
+  .prod-table th { font-size: 13px; padding: 10px 6px; }
+  .prod-table td { font-size: 15px; padding: 10px 6px; }
+  .prod-table .badge, .total-row .badge.blue { font-size: 14px; padding: 2px 10px; }
+  .shift-cell { padding-left: 8px !important; }
+  .shift-cell > div { gap: 8px; }
+  .stock-table { min-width: 620px; }
+  .table.compact { min-width: 400px; }
+  .table.plain td, .table.plain th { padding-left: 12px; }
+
+  /* chemicals */
+  .donut-wrap { flex-direction: column; }
+  .legend { width: 100%; gap: 10px; }
+  .stock-form { padding: 12px 14px 14px; }
+  .stock-fields, .stock-fields.five { grid-template-columns: 1fr; gap: 10px; }
+  .stock-fields .submit, .stock-fields.five .submit { grid-column: auto; justify-self: stretch; padding: 12px; }
+
+  /* inputs: 16px stops iOS zoom-on-focus; comfy tap targets */
+  input, select { font-size: 16px; padding: 11px 12px; }
+  input[type='date'] { font-size: 16px; }
+  .btn { min-height: 42px; }
+  .icon-btn { width: 42px; height: 42px; }
+
+  /* modal becomes a bottom sheet */
+  .modal-backdrop { align-items: end; padding: 0; }
+  .modal, .modal:has(.table) { width: 100%; max-height: 88vh; border-radius: 18px 18px 0 0; padding: 16px 16px calc(20px + env(safe-area-inset-bottom)); }
+  .form-actions .btn { flex: 1; justify-content: center; }
+}
+
+@media (max-width: 380px) {
+  .brand-sub { display: none; }
+  .stat-value { font-size: 26px; }
+  .g4, .g6 { gap: 8px; }
+  .nav-item { font-size: 9.5px; }
+}
+
+@media (max-width: 760px) {
+  /* production table fits the screen (no clipped loss column) */
+  .prod-table { min-width: 0; }
+  .prod-table th { white-space: normal; line-height: 1.25; padding: 8px 4px; }
+  .prod-table td { padding: 10px 4px; font-size: 14.5px; }
+  .shift-cell > div { gap: 6px; }
+  .shift-cell svg { width: 20px; height: 20px; }
+
+  /* chemicals: 4th summary card is a normal half-width tile */
+  .g4 > :last-child { grid-column: auto; }
+  .mini-stat .flow { flex-direction: column; gap: 0; font-size: 15px; }
+
+  /* stock table: keep name / stock / level / status; drop the rest */
+  .stock-table { min-width: 0; }
+  .stock-table th:nth-child(1), .stock-table td:nth-child(1),
+  .stock-table th:nth-child(4), .stock-table td:nth-child(4),
+  .stock-table th:nth-child(7), .stock-table td:nth-child(7) { display: none; }
+  .name-cell { white-space: normal; }
+  .stock-table .bar.small { width: 54px; }
+  .stock-table .level { flex-direction: column; gap: 2px; font-size: 12px; }
+  .stock-table .badge { padding: 2px 8px; font-size: 12px; }
+  .stock-table .badge svg { display: none; }
+  .legend { flex: none; }
+}
+
+@media (max-width: 760px) {
+  /* quality page: two tiles per row */
+  .grid.g3:has(.quality-tile.big) { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .quality-tile.big { padding: 12px; }
+  .quality-tile.big .q-val { font-size: 26px; }
+  .quality-tile.big .muted { font-size: 12px; }
+  .quality-tile.big .ok { font-size: 11.5px; }
+  .table.compact td:first-child { text-align: left; }
+}

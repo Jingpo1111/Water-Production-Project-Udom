@@ -197,7 +197,7 @@ export default function Chemicals() {
         </div>
         <Card title="ប្រវត្តិចូល-ចេញស្តុកថ្មីៗ" icon={FileText}
           action={<button className="link" onClick={() => setShowAll(true)}>មើលទាំងអស់ <ArrowRight size={16} /></button>}>
-          <MovementTable rows={recent} />
+          <div className="table-scroll"><MovementTable rows={recent} /></div>
         </Card>
       </div>
 

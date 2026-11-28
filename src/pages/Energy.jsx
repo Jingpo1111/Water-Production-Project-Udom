@@ -5,9 +5,11 @@ import PageHeader from '../components/PageHeader.jsx';
 import { Card } from '../components/Card.jsx';
 import PowerPlant from '../components/PowerPlant.jsx';
 import { useData } from '../context/DataContext.jsx';
+import { useIsMobile } from '../utils/useMedia.js';
 import { KM_MONTHS, num, toKhmerDigits } from '../utils/format.js';
 
 export default function Energy() {
+  const mobile = useIsMobile();
   const { energy } = useData();
   const [sel, setSel] = useState(energy.length - 1);
   const cur = energy[sel];
@@ -53,15 +55,15 @@ export default function Energy() {
               <ResponsiveContainer>
                 <BarChart data={chartData} margin={{ top: 24, right: 8, left: 0, bottom: 0 }}>
                   <CartesianGrid vertical={false} stroke="#e3eaf3" />
-                  <XAxis dataKey="name" tickLine={false} axisLine={{ stroke: '#cdd7e4' }} tick={{ fontSize: 14 }} />
+                  <XAxis dataKey="name" tickLine={false} axisLine={{ stroke: '#cdd7e4' }} tick={{ fontSize: mobile ? 11 : 14 }} />
                   <YAxis domain={[0, 6000]} ticks={[0, 1000, 2000, 3000, 4000, 5000, 6000]} tickLine={false} axisLine={false}
-                    tick={{ fontSize: 12 }} tickFormatter={num} width={46} />
+                    tick={{ fontSize: 12 }} tickFormatter={num} width={mobile ? 46 : 46} />
                   <Bar dataKey="kwh" radius={[6, 6, 0, 0]} maxBarSize={86} isAnimationActive={false} onClick={(_, i) => setSel(i)} cursor="pointer">
                     {chartData.map((d) => (
                       <Cell key={d.i} fill={d.i === sel ? '#0f66d0' : '#43bdf4'} />
                     ))}
-                    <LabelList dataKey="kwh" position="top" formatter={(v) => `${num(v)} kWh`}
-                      style={{ fontSize: 12, fontWeight: 600, fill: '#1f2d46' }} />
+                    <LabelList dataKey="kwh" position="top" formatter={(v) => (mobile ? num(v) : `${num(v)} kWh`)}
+                      style={{ fontSize: mobile ? 10 : 12, fontWeight: 600, fill: '#1f2d46' }} />
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
