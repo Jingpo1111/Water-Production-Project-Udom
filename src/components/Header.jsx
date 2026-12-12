@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
   Bell, ChevronDown, LogOut, CircleHelp, CircleUser, Droplet, Factory, FlaskConical,
-  LayoutGrid, Moon, OctagonAlert, Sun, TriangleAlert, Waves, Zap,
+  Gauge, LayoutGrid, Moon, OctagonAlert, Sun, TriangleAlert, Waves, Zap,
 } from 'lucide-react';
 import { useTheme } from '../utils/useTheme.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -18,6 +18,7 @@ const NAV = [
   { to: '/chemicals', label: 'ស្តុកសារធាតុគីមី', icon: FlaskConical },
   { to: '/distribution', label: 'ការចែកចាយទឹក', icon: Waves },
   { to: '/energy', label: 'ថាមពលអគ្គិសនី', icon: Zap },
+  { to: '/meters', label: 'តាមដាននាឡិកាតាមតំបន់', icon: Gauge },
 ];
 
 export default function Header() {

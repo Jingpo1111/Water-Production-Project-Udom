@@ -9,6 +9,7 @@ import Quality from './pages/Quality.jsx';
 import Chemicals from './pages/Chemicals.jsx';
 import Distribution from './pages/Distribution.jsx';
 import Energy from './pages/Energy.jsx';
+import Meters from './pages/Meters.jsx';
 
 /** Everything except /login needs a signed-in user. */
 function Protected() {
@@ -37,6 +38,7 @@ export default function App() {
         <Route path="/chemicals" element={<Chemicals />} />
         <Route path="/distribution" element={<Distribution />} />
         <Route path="/energy" element={<Energy />} />
+        <Route path="/meters" element={<Meters />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

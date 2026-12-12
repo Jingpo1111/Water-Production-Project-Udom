@@ -1,5 +1,16 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { lossRate, num, todayIso } from '../utils/format.js';
+import { SEED } from '../data/metersSeed.js';
+import { computeAll } from '../utils/meterCalc.js';
+
+const METERS_KEY = 'aquaflow-meters';
+const loadReadings = () => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(METERS_KEY));
+    if (raw && typeof raw === 'object') return raw;
+  } catch { /* ignore */ }
+  return SEED.readings;
+};
 
 const DataContext = createContext(null);
 
@@ -68,6 +79,7 @@ export function DataProvider({ children }) {
   const [chemicals, setChemicals] = useState(initialChemicals);
   const [movements, setMovements] = useState(initialMovements);
   const [toasts, setToasts] = useState([]);
+  const [meterReadings, setMeterReadings] = useState(loadReadings);
   const nextId = useRef(100);
 
   const notify = useCallback((message, tone = 'info') => {
@@ -76,6 +88,31 @@ export function DataProvider({ children }) {
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 6000);
   }, []);
   const dismissToast = useCallback((id) => setToasts((t) => t.filter((x) => x.id !== id)), []);
+
+  /** Type a reading (yellow cell). Blank clears it – the next reading then covers the missed days. */
+  const setMeterReading = useCallback((day, id, value) => {
+    setMeterReadings((prev) => {
+      const dayRow = { ...(prev[day] || {}) };
+      if (value === '' || value === null || !Number.isFinite(Number(value))) delete dayRow[id];
+      else dayRow[id] = Math.round(Number(value));
+      const next = { ...prev, [day]: dayRow };
+      if (!Object.keys(dayRow).length) delete next[day];
+      try { localStorage.setItem(METERS_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
+  }, []);
+  const resetMeterReadings = useCallback(() => {
+    try { localStorage.removeItem(METERS_KEY); } catch { /* ignore */ }
+    setMeterReadings(SEED.readings);
+  }, []);
+  const clearMeterReadings = useCallback(() => {
+    try { localStorage.setItem(METERS_KEY, '{}'); } catch { /* ignore */ }
+    setMeterReadings({});
+  }, []);
+  const meters = useMemo(() => {
+    const model = { starts: SEED.starts, readings: meterReadings };
+    return { ...model, calc: computeAll(model) };
+  }, [meterReadings]);
 
   const shiftRows = useMemo(
     () =>
@@ -171,6 +208,7 @@ export function DataProvider({ children }) {
     shiftRows, totals, weekly, setShift,
     chemicals, movements, addMovement, updateChemical, addChemical, alerts,
     toasts, notify, dismissToast,
+    meters, setMeterReading, resetMeterReadings, clearMeterReadings,
     energy: initialEnergy,
     distribution: initialDistribution,
   };
