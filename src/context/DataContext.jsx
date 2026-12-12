@@ -101,6 +101,20 @@ export function DataProvider({ children }) {
       return next;
     });
   }, []);
+  /** Submit one day: value = number (reading) or null (not read → cleared). One write for the whole day. */
+  const submitMeterDay = useCallback((day, entries) => {
+    setMeterReadings((prev) => {
+      const row = { ...(prev[day] || {}) };
+      for (const [id, v] of Object.entries(entries)) {
+        if (v === null) delete row[id];
+        else row[id] = Math.round(Number(v));
+      }
+      const next = { ...prev, [day]: row };
+      if (!Object.keys(row).length) delete next[day];
+      try { localStorage.setItem(METERS_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
+  }, []);
   const resetMeterReadings = useCallback(() => {
     try { localStorage.removeItem(METERS_KEY); } catch { /* ignore */ }
     setMeterReadings(SEED.readings);
@@ -208,7 +222,7 @@ export function DataProvider({ children }) {
     shiftRows, totals, weekly, setShift,
     chemicals, movements, addMovement, updateChemical, addChemical, alerts,
     toasts, notify, dismissToast,
-    meters, setMeterReading, resetMeterReadings, clearMeterReadings,
+    meters, setMeterReading, submitMeterDay, resetMeterReadings, clearMeterReadings,
     energy: initialEnergy,
     distribution: initialDistribution,
   };

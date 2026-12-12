@@ -1,16 +1,18 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
 import {
-  CalendarCheck, ChevronLeft, ChevronRight, Download, Droplet, Eraser, Gauge, Percent, RotateCcw, Waves,
+  CalendarCheck, Camera, ChevronLeft, ChevronRight, CircleCheck, Download, Droplet, Eraser, Gauge, ImageIcon, MapPin, Percent, RotateCcw, Send, Waves, X,
 } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import PageHeader from '../components/PageHeader.jsx';
 import { Card, StatCard } from '../components/Card.jsx';
 import { useData } from '../context/DataContext.jsx';
 import { ALL_METERS, DAYS, HIGH_LOSS, MASTERS, MONTH_LABEL, ZONES, dayList } from '../data/meters.js';
-import { previousReading } from '../utils/meterCalc.js';
+import { computeAll, previousReading } from '../utils/meterCalc.js';
+import { clearPhotos, compressImage, deletePhoto, getPhoto, listPhotoKeys, photoKey, savePhoto } from '../utils/photoStore.js';
+import Modal from '../components/Modal.jsx';
 import { useIsMobile } from '../utils/useMedia.js';
 import { downloadMeterWorkbook } from '../utils/exportMeters.js';
 import { num } from '../utils/format.js';
@@ -40,11 +42,14 @@ const StatusBadge = ({ status }) => {
   return <span className={`mbadge ${tone}`}>{text}</span>;
 };
 
+const ENTRY_GROUPS = [];
 const GROUPS = [
   { id: 'all', label: 'ទាំងអស់' },
   ...ZONES.map((z) => ({ id: z.id, label: z.name })),
   { id: 'master', label: 'នាឡិកាទឹកមេ' },
 ];
+
+ENTRY_GROUPS.push(...GROUPS.filter((g) => g.id !== 'all'));
 
 /** Meters + master meters that belong to the chosen group. */
 const groupBlocks = (group) => {
@@ -54,101 +59,271 @@ const groupBlocks = (group) => {
 };
 
 /** One yellow cell: the typed meter reading. */
-function ReadingInput({ id, day, value, prev, onChange, label, compact = false }) {
+function ReadingInput({ id, day, value, prev, onChange, label, compact = false, entry = false, disabled = false }) {
   const bad = isNum(value) && isNum(prev) && value < prev;
+  const next = (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const all = [...document.querySelectorAll('input[data-entry]')];
+    const i = all.indexOf(e.currentTarget);
+    (all[i + 1] || e.currentTarget).focus();
+  };
   return (
     <input
-      className={`reading${bad ? ' bad' : ''}${compact ? ' compact' : ''}`}
+      className={`reading${bad ? ' bad' : ''}${compact ? ' compact' : ''}${entry ? ' big' : ''}`}
       type="number" inputMode="numeric" min="0" step="1"
-      value={value ?? ''} placeholder="—"
+      value={value ?? ''} placeholder={entry ? 'វាយអំណាន' : '—'}
       aria-label={label} aria-invalid={bad || undefined}
+      data-entry={entry && !disabled ? '' : undefined} disabled={disabled}
       title={bad ? `តិចជាងអំណានមុន (${num(prev)})` : undefined}
+      onKeyDown={entry ? next : undefined}
       onChange={(e) => onChange(day, id, e.target.value)}
     />
   );
 }
 
 /* ------------------------------------------------------------------ */
-/* Tab 1 — enter the readings of one day                               */
+/* Tab 1 — one day, one place at a time, then SUBMIT                    */
 /* ------------------------------------------------------------------ */
-function DailyEntry() {
-  const { meters, setMeterReading } = useData();
-  const { calc, readings } = meters;
-  const [day, setDay] = useState(() => Math.min(DAYS, calc.lastDay + 1 || 1));
-  const [group, setGroup] = useState('all');
-  const blocks = groupBlocks(group);
-  const hasData = (d) => Object.keys(readings[d] || {}).length > 0;
-  const model = { starts: meters.starts, readings };
+const CHOICES = [
+  { id: 'read', label: 'បញ្ចូលអំណាន' },
+  { id: 'skip', label: 'មិនបានថត (ទុកទទេ)' },
+];
+const emptyCard = () => ({ choice: 'read', value: '', photo: null });
 
+function PhotoButton({ photo, onPick, onClear, disabled }) {
+  const ref = useRef(null);
+  return (
+    <span className="photo-row">
+      <input ref={ref} type="file" accept="image/*" capture="environment" hidden
+        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onPick(f); }} />
+      {photo ? (
+        <>
+          <img className="photo-thumb" src={photo} alt="រូបថតនាឡិកា" />
+          <button type="button" className="photo-btn" onClick={() => ref.current?.click()} disabled={disabled}><Camera size={15} /> ប្តូររូប</button>
+          <button type="button" className="photo-btn danger" onClick={onClear} aria-label="លុបរូប"><X size={15} /></button>
+        </>
+      ) : (
+        <button type="button" className="photo-btn" onClick={() => ref.current?.click()} disabled={disabled}><Camera size={15} /> ថតរូប / ភ្ជាប់រូប</button>
+      )}
+    </span>
+  );
+}
+
+function DailyEntry({ refreshPhotos }) {
+  const { meters, submitMeterDay, notify } = useData();
+  const { readings, starts } = meters;
+  const [day, setDay] = useState(() => Math.min(DAYS, meters.calc.lastDay + 1 || 1));
+  const [group, setGroup] = useState(''); // nothing is shown until a zone is chosen
+  const [place, setPlace] = useState('');
+  const [draft, setDraft] = useState({}); // { [meterId]: { choice, value, photo } }
+  const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const hasData = (d) => Object.keys(readings[d] || {}).length > 0;
+  const card = (id) => draft[id] || emptyCard();
+  const patch = (id, ch) => setDraft((d) => ({ ...d, [id]: { ...(d[id] || emptyCard()), ...ch } }));
+
+  const changeDay = (d) => { setDay(d); setDraft({}); setTried(false); };
+  const changeGroup = (g) => { setGroup(g); setPlace(''); }; // a place must be chosen before anything shows
+
+  const allBlocks = group ? groupBlocks(group) : [];
+  const placeOptions = allBlocks.flatMap((b) => b.meters.map((m) => ({ id: m.id, name: m.name, zone: b.name })));
+  const blocks = !place ? [] : allBlocks
+    .map((b) => ({ ...b, meters: b.meters.filter((m) => place === 'all' || m.id === place) }))
+    .filter((b) => b.meters.length);
+  const visible = blocks.flatMap((b) => b.meters.map((m) => ({ ...m, master: !!b.master, zone: b.name })));
+
+  // What the day would look like if the draft were submitted (live preview only – nothing is saved yet).
+  const preview = useMemo(() => {
+    const row = { ...(readings[day] || {}) };
+    for (const m of visible) {
+      const c = draft[m.id];
+      if (!c) continue;
+      if (c.choice === 'skip') delete row[m.id];
+      else if (c.value !== '') row[m.id] = Math.round(Number(c.value));
+    }
+    return computeAll({ starts, readings: { ...readings, [day]: row } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft, readings, day, starts, place, group]);
+  const model = { starts, readings };
+
+  const statusOf = (m) => {
+    const c = card(m.id);
+    if (c.choice === 'skip') return 'skip';
+    if (c.value === '' || !Number.isFinite(Number(c.value))) return 'empty';
+    const prev = previousReading(model, m.id, day).value;
+    if (Number(c.value) < 0 || (isNum(prev) && Number(c.value) < prev)) return 'bad';
+    return 'ok';
+  };
+  const stats = visible.reduce((a, m) => { a[statusOf(m)] += 1; return a; }, { ok: 0, skip: 0, empty: 0, bad: 0 });
+  const photos = visible.filter((m) => card(m.id).photo && card(m.id).choice === 'read').length;
+  const missing = visible.filter((m) => statusOf(m) === 'empty');
+  const canSubmit = !busy && stats.empty === 0 && stats.bad === 0 && stats.ok + stats.skip > 0;
+
+  const reset = () => { setDraft({}); setTried(false); };
+
+  const submit = async () => {
+    setTried(true);
+    if (!canSubmit) {
+      document.querySelector('.place-card.st-empty, .place-card.st-bad')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      return;
+    }
+    setBusy(true);
+    try {
+      const entries = {};
+      for (const m of visible) {
+        const c = card(m.id);
+        const key = photoKey(day, m.id);
+        if (c.choice === 'skip') { entries[m.id] = null; await deletePhoto(key); continue; }
+        entries[m.id] = Number(c.value);
+        if (c.photo) await savePhoto(key, c.photo);
+      }
+      submitMeterDay(day, entries);
+      await refreshPhotos();
+      notify(`បានដាក់ស្នើអំណានថ្ងៃទី ${day} (${stats.ok} ទីតាំង${photos ? `, រូបថត ${photos}` : ''})`, 'ok');
+      // back to a clean form: the submitted places disappear again until a zone is selected
+      setDraft((d) => { const rest = { ...d }; visible.forEach((m) => delete rest[m.id]); return rest; });
+      setTried(false); setGroup(''); setPlace('');
+    } catch {
+      notify('ដាក់ស្នើមិនបានសម្រេច សូមព្យាយាមម្តងទៀត', 'danger');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const pickPhoto = async (id, file) => {
+    try { patch(id, { photo: await compressImage(file) }); } catch { notify('មិនអាចបើករូបភាពនេះបានទេ', 'danger'); }
+  };
+
+  const submitted = hasData(day);
   return (
     <>
       <Card className="entry-bar">
         <div className="entry-controls">
           <div className="day-step">
-            <button type="button" className="icon-btn dark" aria-label="ថ្ងៃមុន" disabled={day <= 1} onClick={() => setDay(day - 1)}><ChevronLeft size={22} /></button>
+            <button type="button" className="icon-btn dark" aria-label="ថ្ងៃមុន" disabled={day <= 1} onClick={() => changeDay(day - 1)}><ChevronLeft size={22} /></button>
             <label>
-              <span>ថ្ងៃទី</span>
-              <select value={day} onChange={(e) => setDay(Number(e.target.value))}>
+              <span>ជ្រើសរើសថ្ងៃ</span>
+              <select value={day} onChange={(e) => changeDay(Number(e.target.value))}>
                 {dayList.map((d) => (
-                  <option key={d} value={d}>ថ្ងៃទី {d}{hasData(d) ? ' ✓' : ''}</option>
+                  <option key={d} value={d}>ថ្ងៃទី {d}{hasData(d) ? ' ✓ បានដាក់ស្នើ' : ''}</option>
                 ))}
               </select>
             </label>
-            <button type="button" className="icon-btn dark" aria-label="ថ្ងៃបន្ទាប់" disabled={day >= DAYS} onClick={() => setDay(day + 1)}><ChevronRight size={22} /></button>
+            <button type="button" className="icon-btn dark" aria-label="ថ្ងៃបន្ទាប់" disabled={day >= DAYS} onClick={() => changeDay(day + 1)}><ChevronRight size={22} /></button>
           </div>
           <label>
-            <span>តំបន់</span>
-            <select value={group} onChange={(e) => setGroup(e.target.value)}>
-              {GROUPS.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}
+            <span>ជ្រើសរើសតំបន់</span>
+            <select value={group} onChange={(e) => changeGroup(e.target.value)} className={group ? '' : 'need-pick'}>
+              <option value="">— ជ្រើសរើសតំបន់ —</option>
+              {ENTRY_GROUPS.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}
+            </select>
+          </label>
+          <label>
+            <span>ជ្រើសរើសទីតាំងនាឡិកា</span>
+            <select value={place} onChange={(e) => setPlace(e.target.value)} disabled={!group} className={group && !place ? 'need-pick' : ''}>
+              <option value="">{group ? '— ជ្រើសរើសទីតាំង —' : '— ជ្រើសរើសតំបន់ជាមុន —'}</option>
+              {group && placeOptions.length > 1 && <option value="all">ទាំងអស់ក្នុងតំបន់នេះ ({placeOptions.length})</option>}
+              {placeOptions.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </label>
           <div className="entry-day-total">
-            <span>សរុបតំបន់ថ្ងៃទី {day}</span>
-            <b>{isNum(calc.dayTotal[day]) ? num(calc.dayTotal[day]) : '—'} <small>m³</small></b>
+            <span>សរុបតំបន់ថ្ងៃទី {day} (មុនដាក់ស្នើ)</span>
+            <b>{isNum(preview.dayTotal[day]) ? num(preview.dayTotal[day]) : '—'} <small>m³</small></b>
           </div>
         </div>
+        {submitted && (
+          <p className="notice-submitted"><CircleCheck size={17} /> ថ្ងៃទី {day} ធ្លាប់បានដាក់ស្នើរួចហើយ — ទម្រង់នេះចាប់ផ្តើមទទេ។ ការដាក់ស្នើម្តងទៀតនឹងជំនួសអំណានដែលបានបញ្ចូល។ មើលតម្លៃដែលបានដាក់ស្នើនៅ «តារាងប្រចាំខែ»។</p>
+        )}
         <p className="hint">
-          <i className="yellow-dot" /> ក្រឡាលឿង = អំណាននាឡិកាសរុប (បូកបង្គរ)។ ប្រសិនបើថ្ងៃណាមួយមិនបានថតអំណាន សូមទុកក្រឡាឱ្យទទេ (កុំវាយលេខ 0)
-          — ថ្ងៃបន្ទាប់ដែលមានអំណាននឹងគណនាបូកបង្គរដោយស្វ័យប្រវត្តិ។
+          <i className="yellow-dot" /> ជ្រើសរើស <b>ថ្ងៃ → តំបន់ → ទីតាំង</b> មុន ទើបទីតាំងនាឡិកាបង្ហាញ។ ជ្រើសជម្រើសសម្រាប់ទីតាំងនីមួយៗ (បញ្ចូលអំណាន ឬ មិនបានថត) បន្ថែមរូបថតបើមាន រួចចុច <b>ដាក់ស្នើ</b>។ គ្មានអ្វីត្រូវបានរក្សាទុកទេ រហូតដល់ដាក់ស្នើ។ ចុច <kbd>Enter</kbd> ដើម្បីទៅទីតាំងបន្ទាប់។
         </p>
       </Card>
 
-      <div className="entry-blocks">
-        {blocks.map((b) => {
-          const zoneSum = b.master ? calc.masterTotal[day] : calc.zoneUse[b.id]?.[day];
-          return (
-            <Card key={b.id} className={`entry-block${b.master ? ' master' : ''}`}>
-              <div className="entry-block-head">
-                <h2><Droplet size={20} className="card-head-icon" /> {b.name}</h2>
-                <span className="chip-sum">សរុប: <b>{isNum(zoneSum) ? num(zoneSum) : '—'}</b> m³</span>
-              </div>
-              <div className="entry-fields">
-                {b.meters.map((m) => {
-                  const value = readings[day]?.[m.id];
-                  const prev = previousReading(model, m.id, day);
-                  const use = b.master ? calc.mUse[m.id]?.[day] : calc.use[m.id]?.[day];
-                  const bad = isNum(value) && isNum(prev.value) && value < prev.value;
-                  const sub = m.net ? ALL_METERS.find((x) => x.id === m.net) : null;
-                  return (
-                    <label key={m.id} className="entry-field">
-                      <span className="entry-name">{m.name}{sub && <small> (ដក {sub.name})</small>}</span>
-                      <ReadingInput id={m.id} day={day} value={value} prev={prev.value} onChange={setMeterReading} label={`${b.name} ${m.name} ថ្ងៃទី ${day}`} />
-                      <span className="entry-meta">
-                        <em>មុន: {isNum(prev.value) ? num(prev.value) : '—'}</em>
-                        {bad
-                          ? <strong className="neg">តិចជាងអំណានមុន</strong>
-                          : isNum(use)
-                            ? <strong className="pos">ប្រើ {num(use)} m³</strong>
-                            : calc.missingSub[`${m.id}:${day}`] ? <strong className="neg">ខ្វះ {sub?.name}</strong> : null}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-            </Card>
-          );
-        })}
-      </div>
+      {!group && (
+        <Card className="pick-prompt">
+          <MapPin size={34} />
+          <h2>សូមជ្រើសរើសតំបន់ ដើម្បីចាប់ផ្តើម</h2>
+          <p className="muted">ជ្រើសថ្ងៃ និងតំបន់ ខាងលើ ឬចុចលើតំបន់មួយខាងក្រោម</p>
+          <div className="pick-chips">
+            {ENTRY_GROUPS.map((g) => <button key={g.id} type="button" onClick={() => changeGroup(g.id)}>{g.label}</button>)}
+          </div>
+        </Card>
+      )}
+      {group && !place && (
+        <Card className="pick-prompt">
+          <MapPin size={34} />
+          <h2>សូមជ្រើសរើសទីតាំងនាឡិកា ក្នុង «{GROUPS.find((g) => g.id === group)?.label}»</h2>
+          <p className="muted">ជ្រើសទីតាំងមួយ ពីប្រអប់ខាងលើ ឬចុចខាងក្រោម</p>
+          <div className="pick-chips">
+            {placeOptions.map((p) => <button key={p.id} type="button" onClick={() => setPlace(p.id)}>{p.name}</button>)}
+            {placeOptions.length > 1 && <button type="button" className="all" onClick={() => setPlace('all')}>ទាំងអស់ ({placeOptions.length})</button>}
+          </div>
+        </Card>
+      )}
+
+      {blocks.map((b) => (
+        <section key={b.id} className={`place-group${b.master ? ' master' : ''}`}>
+          <div className="place-group-head">
+            <h2><Droplet size={20} /> {b.name}</h2>
+            <span className="chip-sum">សរុប: <b>{isNum(b.master ? preview.masterTotal[day] : preview.zoneUse[b.id]?.[day]) ? num(b.master ? preview.masterTotal[day] : preview.zoneUse[b.id][day]) : '—'}</b> m³</span>
+          </div>
+          <div className="place-cards">
+            {b.meters.map((m) => {
+              const c = card(m.id);
+              const st = statusOf(m);
+              const prev = previousReading(model, m.id, day);
+              const use = b.master ? preview.mUse[m.id]?.[day] : preview.use[m.id]?.[day];
+              const sub = m.net ? ALL_METERS.find((x) => x.id === m.net) : null;
+              const showErr = tried && (st === 'empty' || st === 'bad');
+              return (
+                <div key={m.id} className={`place-card st-${st}${showErr ? ' flag' : ''}`}>
+                  <div className="place-top">
+                    <span className="place-name"><MapPin size={17} /> {m.name}</span>
+                    {sub && <small className="place-sub">ដក {sub.name}</small>}
+                    {st === 'ok' && <CircleCheck size={19} className="place-ok" />}
+                  </div>
+                  <select className="place-choice" value={c.choice} aria-label={`ជម្រើស ${m.name}`}
+                    onChange={(e) => patch(m.id, { choice: e.target.value })}>
+                    {CHOICES.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+                  </select>
+                  <span className="place-input">
+                    <ReadingInput entry id={m.id} day={day} value={c.choice === 'skip' ? '' : c.value}
+                      prev={prev.value} disabled={c.choice === 'skip'}
+                      onChange={(_, __, v) => patch(m.id, { value: v })} label={`${b.name} ${m.name} ថ្ងៃទី ${day}`} />
+                    <i>m³</i>
+                  </span>
+                  <PhotoButton photo={c.photo} disabled={c.choice === 'skip'}
+                    onPick={(f) => pickPhoto(m.id, f)} onClear={() => patch(m.id, { photo: null })} />
+                  <span className="place-meta">
+                    <span>មុន: <b>{isNum(prev.value) ? num(prev.value) : '—'}</b></span>
+                    {st === 'bad' ? <strong className="neg">តិចជាងអំណានមុន!</strong>
+                      : st === 'skip' ? <span className="muted">មិនបានថត</span>
+                        : isNum(use) && st === 'ok' ? <strong className="pos">ប្រើ {num(use)} m³</strong>
+                          : preview.missingSub[`${m.id}:${day}`] ? <strong className="neg">ខ្វះ {sub?.name}</strong>
+                            : <span className={showErr ? 'neg' : 'muted'}>{showErr ? 'សូមបញ្ចូល ឬជ្រើស «មិនបានថត»' : 'រង់ចាំអំណាន'}</span>}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+
+      {visible.length > 0 && <div className="submit-bar">
+        <div className="submit-info">
+          <b>ថ្ងៃទី {day}</b>
+          <span><CircleCheck size={15} /> បញ្ចូល {stats.ok}</span>
+          <span>មិនបានថត {stats.skip}</span>
+          <span><Camera size={15} /> រូបថត {photos}</span>
+          {stats.empty > 0 && <span className={tried ? 'neg' : ''}>ខ្វះជម្រើស {stats.empty}{tried && missing.length ? `: ${missing.slice(0, 4).map((m) => m.name).join(', ')}${missing.length > 4 ? '…' : ''}` : ''}</span>}
+          {stats.bad > 0 && <span className="neg">លេខខុស {stats.bad}</span>}
+        </div>
+        <div className="submit-actions">
+          <button type="button" className="btn" onClick={reset} disabled={busy}><RotateCcw size={17} /> សម្អាតទម្រង់</button>
+          <button type="button" className="btn primary" onClick={submit} disabled={busy} aria-disabled={!canSubmit}><Send size={17} /> {busy ? 'កំពុងដាក់ស្នើ…' : `ដាក់ស្នើថ្ងៃទី ${day}`}</button>
+        </div>
+      </div>}
     </>
   );
 }
@@ -156,20 +331,39 @@ function DailyEntry() {
 /* ------------------------------------------------------------------ */
 /* Tab 2 — the whole month as a table                                   */
 /* ------------------------------------------------------------------ */
+function PhotoModal({ info, meterId, onClose }) {
+  const [src, setSrc] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    getPhoto(photoKey(info.day, meterId)).then((v) => alive && setSrc(v || ''));
+    return () => { alive = false; };
+  }, [info, meterId]);
+  return (
+    <Modal title={`${info.name} — ថ្ងៃទី ${info.day}`} onClose={onClose}>
+      {src === null ? <p className="muted">កំពុងផ្ទុក…</p>
+        : src ? <img className="photo-full" src={src} alt={`រូបថតនាឡិកា ${info.name} ថ្ងៃទី ${info.day}`} />
+          : <p className="muted">មិនមានរូបថតទេ</p>}
+    </Modal>
+  );
+}
+
+
 const VIEWS = [
   { id: 'readings', label: 'អំណាននាឡិកា (បញ្ចូល)' },
   { id: 'use', label: 'បរិមាណប្រើប្រាស់ប្រចាំថ្ងៃ (m³)' },
   { id: 'zones', label: 'សង្ខេបតាមតំបន់' },
 ];
 
-function MonthGrid() {
+function MonthGrid({ photoKeys }) {
   const { meters, setMeterReading } = useData();
+  const [viewPhoto, setViewPhoto] = useState(null);
   const { calc, readings, starts } = meters;
   const [view, setView] = useState('readings');
-  const [group, setGroup] = useState('all');
+  const [group, setGroup] = useState(''); // choose a zone to see the table
   const model = { starts, readings };
 
-  const blocks = view === 'zones' ? [] : groupBlocks(group);
+  const blocks = view === 'zones' || !group ? [] : groupBlocks(group);
+  const needPick = view !== 'zones' && !group;
   const cols = blocks.flatMap((b) => b.meters.map((m) => ({ ...m, block: b })));
   const showTotal = view === 'use' && group === 'all';
 
@@ -182,13 +376,23 @@ function MonthGrid() {
           </select>
         </label>
         <label><span>តំបន់</span>
-          <select value={group} onChange={(e) => setGroup(e.target.value)} disabled={view === 'zones'}>
+          <select value={group} onChange={(e) => setGroup(e.target.value)} disabled={view === 'zones'} className={needPick ? 'need-pick' : ''}>
+            <option value="">— ជ្រើសរើសតំបន់ —</option>
             {GROUPS.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}
           </select>
         </label>
         {view === 'readings' && <p className="hint inline"><i className="yellow-dot" /> វាយអំណាននាឡិកាក្នុងក្រឡាលឿង</p>}
       </div>
 
+      {needPick ? (
+        <div className="pick-prompt inline">
+          <MapPin size={30} />
+          <h2>សូមជ្រើសរើសតំបន់ ដើម្បីមើលតារាង</h2>
+          <div className="pick-chips">
+            {GROUPS.map((g) => <button key={g.id} type="button" onClick={() => setGroup(g.id)}>{g.label}</button>)}
+          </div>
+        </div>
+      ) : (
       <div className="table-scroll meter-scroll">
         {view === 'zones' ? (
           <table className="table mtable">
@@ -238,6 +442,12 @@ function MonthGrid() {
                         <td key={c.id} className="y-cell">
                           <ReadingInput compact id={c.id} day={d} value={readings[d]?.[c.id]} prev={previousReading(model, c.id, d).value}
                             onChange={setMeterReading} label={`${c.name} ថ្ងៃទី ${d}`} />
+                          {photoKeys.has(photoKey(d, c.id)) && (
+                            <button type="button" className="cell-photo" aria-label={`មើលរូប ${c.name} ថ្ងៃទី ${d}`}
+                              onClick={() => setViewPhoto({ day: d, name: c.name })}>
+                              <ImageIcon size={12} />
+                            </button>
+                          )}
                         </td>
                       );
                     }
@@ -260,6 +470,8 @@ function MonthGrid() {
           </table>
         )}
       </div>
+      )}
+      {viewPhoto && <PhotoModal info={viewPhoto} meterId={ALL_METERS.concat(MASTERS).find((m) => m.name === viewPhoto.name)?.id} onClose={() => setViewPhoto(null)} />}
     </Card>
   );
 }
@@ -377,6 +589,9 @@ export default function Meters() {
   const tab = TABS.some((t) => t.id === params.get('tab')) ? params.get('tab') : 'entry';
   const setTab = (id) => setParams(id === 'entry' ? {} : { tab: id }, { replace: true });
   const daysWithData = Object.keys(readings).length;
+  const [photoKeys, setPhotoKeys] = useState(() => new Set());
+  const refreshPhotos = useCallback(async () => setPhotoKeys(await listPhotoKeys()), []);
+  useEffect(() => { refreshPhotos(); }, [refreshPhotos]);
 
   const exportXlsx = async () => {
     try {
@@ -392,8 +607,8 @@ export default function Meters() {
     <>
       <PageHeader icon={Gauge} boxed={false} title="តាមដាននាឡិកាតាមតំបន់" subtitle={`នាឡិកាមេ និងនាឡិកាតាមតំបន់ ប្រចាំខែ ${MONTH_LABEL}`}>
         <button type="button" className="btn" onClick={exportXlsx}><Download size={18} /> នាំចេញ Excel</button>
-        <button type="button" className="btn" onClick={() => { clearMeterReadings(); notify('បានសម្អាតអំណានទាំងអស់', 'warn'); }}><Eraser size={18} /> សម្អាត</button>
-        <button type="button" className="btn" onClick={() => { resetMeterReadings(); notify('បានស្តារទិន្នន័យពីឯកសារ Excel', 'ok'); }}><RotateCcw size={18} /> ស្តារទិន្នន័យដើម</button>
+        <button type="button" className="btn" onClick={() => { clearMeterReadings(); clearPhotos().then(refreshPhotos); notify('បានសម្អាតអំណាន និងរូបថតទាំងអស់', 'warn'); }}><Eraser size={18} /> សម្អាត</button>
+        <button type="button" className="btn" onClick={() => { resetMeterReadings(); clearPhotos().then(refreshPhotos); notify('បានស្តារទិន្នន័យពីឯកសារ Excel', 'ok'); }}><RotateCcw size={18} /> ស្តារទិន្នន័យដើម</button>
       </PageHeader>
 
       <div className="grid g4 meters-stats">
@@ -413,8 +628,8 @@ export default function Meters() {
         ))}
       </div>
 
-      {tab === 'entry' && <DailyEntry />}
-      {tab === 'grid' && <MonthGrid />}
+      <div hidden={tab !== 'entry'}><DailyEntry refreshPhotos={refreshPhotos} /></div>
+      {tab === 'grid' && <MonthGrid photoKeys={photoKeys} />}
       {tab === 'loss' && <LossAnalysis />}
     </>
   );
